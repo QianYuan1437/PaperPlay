@@ -9,6 +9,7 @@ import 'package:paperplay/models/video_loading.dart';
 import 'package:paperplay/services/library_store.dart';
 import 'package:paperplay/services/performance_monitor.dart';
 import 'package:paperplay/services/playback_controller.dart';
+import 'package:paperplay/services/playback_progress.dart';
 
 class _Player implements Player {
   @override
@@ -18,6 +19,10 @@ class _Player implements Player {
 }
 
 class _Playback extends ChangeNotifier implements PlaybackController {
+  @override
+  final PlaybackProgress progress = PlaybackProgress();
+  @override
+  void setRememberProgress(bool value) => progress.setEnabled(value);
   @override
   VideoLoading loadingMode = VideoLoading.memory;
   @override

@@ -7,8 +7,13 @@ import 'package:paperplay/app_state.dart';
 import 'package:paperplay/services/desktop_service.dart';
 import 'package:paperplay/services/library_store.dart';
 import 'package:paperplay/services/playback_controller.dart';
+import 'package:paperplay/services/playback_progress.dart';
 
 class _Playback extends ChangeNotifier implements PlaybackController {
+  @override
+  final PlaybackProgress progress = PlaybackProgress();
+  @override
+  void setRememberProgress(bool value) => progress.setEnabled(value);
   final stopped = Completer<void>();
   @override
   VoidCallback? onPersist;

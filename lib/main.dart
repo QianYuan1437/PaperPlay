@@ -88,7 +88,13 @@ Future<void> launchPaperPlay() async {
       await windowManager.focus();
     },
   );
-  if (app.autoScan) unawaited(app.scan());
+  unawaited(() async {
+    if (app.autoScan) await app.scan();
+    if (app.localMetadataVersion < 1 ||
+        (app.autoScan && app.localRoots.isNotEmpty)) {
+      await app.refreshLocalMedia();
+    }
+  }());
 }
 
 class PaperPlayApp extends StatefulWidget {

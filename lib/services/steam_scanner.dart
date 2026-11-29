@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'local_metadata.dart';
 import 'dart:isolate';
 import 'package:path/path.dart' as p;
 import '../models/media_entry.dart';
@@ -191,7 +192,10 @@ class SteamScanner {
         : null;
   }
 
-  static Future<ScanResult> importLocal(List<String> paths) async {
+  static Future<ScanResult> importLocal(
+    List<String> paths, {
+    String? coverDirectory,
+  }) async {
     final items = <String, MediaEntry>{};
     final warnings = <String>[];
     Future<void> addFile(String path) async {
@@ -202,10 +206,16 @@ class SteamScanner {
         final file = File(path);
         final stat = await file.stat();
         if (stat.type != FileSystemEntityType.file) return;
+        if (items.containsKey(pathKey(path))) return;
+        final metadata = coverDirectory == null
+            ? (preview: null, audio: null)
+            : LocalMetadata.read(file, stat, coverDirectory);
         final item = MediaEntry(
           path: p.absolute(path),
           title: p.basenameWithoutExtension(path),
           source: MediaSource.local,
+          preview: metadata.preview,
+          audio: metadata.audio,
           bytes: stat.size,
           modified: stat.modified.millisecondsSinceEpoch,
         );

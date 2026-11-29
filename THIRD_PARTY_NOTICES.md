@@ -30,3 +30,6 @@ mpv, FFmpeg and related native components carry their own GPL/LGPL/BSD and other
 [DavisSolomon/Stream-Deck-Wallpaper-Engine](https://github.com/DavisSolomon/Stream-Deck-Wallpaper-Engine) documents the Workshop path convention. No code or artwork was copied from that project.
 
 The test fixtures `test/fixtures/sample.mp4` and its audio-free derivative `silent.mp4` are generated from FFmpeg's synthetic test pattern and sine-wave generator. No Steam subscriptions, personal files, or copyrighted wallpaper artwork are included in this repository or its downloads.
+
+- [audio_metadata_reader](https://github.com/ClementBeal/audio_metadata_reader) 1.8.1: Clément Béal and contributors, MIT. Reads embedded MP4/M4A and other audio artwork in the background import isolate. No source media is rewritten.
+- `test/fixtures/cover.m4a` contains a synthetic sine wave and PaperPlay’s own logo as embedded artwork.

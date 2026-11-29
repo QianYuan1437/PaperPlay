@@ -1,0 +1,90 @@
+import 'dart:io';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paperplay/services/steam_scanner.dart';
+import 'package:paperplay/models/media_entry.dart';
+import 'package:paperplay/services/playback_progress.dart';
+
+void main() {
+  test(
+    'MP4 and M4A covers survive import/cache/reload; video stays video',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('paperplay-covers-');
+      addTearDown(() => dir.delete(recursive: true));
+      final mp4 = await File(
+        'test/fixtures/cover.m4a',
+      ).copy('${dir.path}/sound.mp4');
+      final m4a = await File(
+        'test/fixtures/cover.m4a',
+      ).copy('${dir.path}/sound.m4a');
+      final video = await File(
+        'test/fixtures/sample.mp4',
+      ).copy('${dir.path}/video.mp4');
+      await File('${dir.path}/broken.m4a').writeAsString('not a valid file');
+      final result = await SteamScanner.importLocal([
+        dir.path,
+      ], coverDirectory: '${dir.path}/cache');
+      expect(result.items, hasLength(4));
+      for (final file in [mp4, m4a]) {
+        final entry = result.items.singleWhere(
+          (e) => e.id == pathKey(file.path),
+        );
+        expect(entry.isAudio, isTrue);
+        expect(entry.preview, isNotNull);
+        expect(
+          await File(entry.preview!).readAsBytes(),
+          await File('assets/logo.png').readAsBytes(),
+        );
+        expect(MediaEntry.fromJson(entry.toJson()).preview, entry.preview);
+        expect(MediaEntry.fromJson(entry.toJson()).isAudio, isTrue);
+        final again = await SteamScanner.importLocal([
+          file.path,
+        ], coverDirectory: '${dir.path}/cache');
+        expect(again.items.single.preview, entry.preview);
+      }
+      expect(
+        result.items.singleWhere((e) => e.id == pathKey(video.path)).isAudio,
+        isFalse,
+      );
+      expect(
+        result.items.singleWhere((e) => e.path.endsWith('broken.m4a')).preview,
+        isNull,
+      );
+    },
+  );
+  test(
+    'progress preserves independent files; completion and opt-out reset bookmarks',
+    () {
+      final memory = PlaybackProgress();
+      memory.record(
+        'a',
+        const Duration(seconds: 15),
+        const Duration(minutes: 1),
+      );
+      memory.record(
+        'b',
+        const Duration(seconds: 25),
+        const Duration(minutes: 1),
+      );
+      final restored = PlaybackProgress()
+        ..restore({'playbackPositions': Map.of(memory.positions)});
+      expect(restored.start('a'), const Duration(seconds: 15));
+      expect(restored.start('b'), const Duration(seconds: 25));
+      restored.record(
+        'a',
+        const Duration(minutes: 1),
+        const Duration(minutes: 1),
+        completed: true,
+      );
+      expect(restored.start('a'), isNull);
+      restored.setEnabled(false);
+      restored.record(
+        'b',
+        const Duration(seconds: 5),
+        const Duration(minutes: 1),
+      );
+      expect(restored.positions, isEmpty);
+      restored.setEnabled(true);
+      expect(restored.start('b'), isNull);
+    },
+  );
+}

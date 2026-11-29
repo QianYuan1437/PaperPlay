@@ -4,14 +4,36 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../app_state.dart';
 import '../app_info.dart';
+import '../models/library_sort.dart';
 import '../services/update_service.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'performance_options.dart';
+import 'library_page.dart';
 
-class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.app});
+class SettingsPage extends StatefulWidget {
+  const SettingsPage({super.key, required this.app, this.showAbout = false});
   final AppState app;
+  final bool showAbout;
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  AppState get app => widget.app;
+  final aboutKey = GlobalKey();
+  @override
+  void initState() {
+    super.initState();
+    if (widget.showAbout) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && aboutKey.currentContext != null) {
+          Scrollable.ensureVisible(aboutKey.currentContext!);
+        }
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cards = <Widget>[
@@ -88,11 +110,25 @@ class SettingsPage extends StatelessWidget {
             }
           },
           icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('添加目录'),
+          label: const Text('订阅目录'),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Row(
+              children: [
+                const Expanded(child: Text('订阅库默认排序')),
+                RoundedSelect(
+                  key: const ValueKey('subscription-default-sort'),
+                  value: app.subscriptionSort,
+                  options: librarySortOptions,
+                  onSelected: (value) {
+                    app.subscriptionSort = value;
+                    app.changed();
+                  },
+                ),
+              ],
+            ),
             if (app.detectedRoots.isEmpty && app.manualRoots.isEmpty)
               const Text('尚未检测到目录，可添加 Steam 根目录或 431960 文件夹。'),
             ExpansionTile(
@@ -101,7 +137,7 @@ class SettingsPage extends StatelessWidget {
                 vertical: 4,
               ),
               title: Text(
-                '扫描目录（${app.detectedRoots.length + app.manualRoots.length}）',
+                '订阅目录（${app.detectedRoots.length + app.manualRoots.length}）',
               ),
               children: [
                 for (final root in app.detectedRoots)
@@ -125,6 +161,50 @@ class SettingsPage extends StatelessWidget {
                       icon: const Icon(Icons.close_rounded),
                     ),
                   ),
+              ],
+            ),
+            ExpansionTile(
+              key: const ValueKey('local-source-folders'),
+              title: Text('本地文件夹（${app.localRoots.length}）'),
+              children: [
+                for (final root in app.localRoots)
+                  ListTile(
+                    title: Text(root),
+                    trailing: IconButton(
+                      tooltip: '移除本地文件夹',
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            title: const Text('移除本地文件夹？'),
+                            content: Text(
+                              '$root\n\n移除来源及仅由此目录导入的媒体记录，磁盘文件和播放队列保持不变。',
+                            ),
+                            actions: [
+                              OutlinedButton(
+                                onPressed: () => Navigator.pop(context, false),
+                                child: const Text('取消'),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(context, true),
+                                child: const Text('移除'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed == true) app.removeLocalRoot(root);
+                      },
+                    ),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: app.busy
+                      ? null
+                      : () => importFiles(app, folder: true),
+                  icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+                  label: const Text('添加本地文件夹'),
+                ),
+                const SizedBox(height: 8),
               ],
             ),
             SwitchListTile(
@@ -152,10 +232,20 @@ class SettingsPage extends StatelessWidget {
         ),
       ),
       SectionCard(
+        key: const ValueKey('settings-window'),
         title: '窗口与后台播放',
         icon: Icons.desktop_windows_outlined,
         child: Column(
           children: [
+            ListenableBuilder(
+              listenable: app.playback,
+              builder: (context, _) => SwitchListTile(
+                key: const ValueKey('remember-progress'),
+                title: const Text('记忆播放进度'),
+                value: app.playback.progress.enabled,
+                onChanged: app.playback.setRememberProgress,
+              ),
+            ),
             SwitchListTile(
               key: const ValueKey('settings-privacy-mode'),
               title: const Text('隐私模式'),
@@ -185,39 +275,7 @@ class SettingsPage extends StatelessWidget {
           ],
         ),
       ),
-      SectionCard(
-        title: '关于 PaperPlay',
-        icon: Icons.info_outline_rounded,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 8,
-              children: [
-                OutlinedButton(
-                  onPressed: () => launchUrl(
-                    Uri.parse('https://github.com/QianYuan1437/PaperPlay'),
-                  ),
-                  child: const Text('项目主页'),
-                ),
-                OutlinedButton(
-                  onPressed: () =>
-                      Process.run('explorer.exe', [app.store.file.parent.path]),
-                  child: const Text('打开数据目录'),
-                ),
-                OutlinedButton(
-                  onPressed: () => showLicensePage(
-                    context: context,
-                    applicationName: 'PaperPlay',
-                    applicationVersion: appVersion,
-                  ),
-                  child: const Text('开源许可'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+      _AboutCard(key: aboutKey, app: app),
     ];
     Widget column(List<Widget> children) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -238,7 +296,6 @@ class SettingsPage extends StatelessWidget {
         children: [
           LayoutBuilder(
             builder: (context, constraints) {
-              final update = _UpdateCard(app: app);
               final performance = SectionCard(
                 title: '性能配置',
                 icon: Icons.speed_rounded,
@@ -251,7 +308,6 @@ class SettingsPage extends StatelessWidget {
               );
               if (constraints.maxWidth < 700) {
                 return column([
-                  update,
                   cards[0],
                   cards[2],
                   cards[1],
@@ -271,10 +327,9 @@ class SettingsPage extends StatelessWidget {
                 ),
               );
               return column([
-                pair(cards[0], update),
-                pair(cards[2], cards[1]),
+                pair(cards[0], cards[2]),
+                pair(cards[1], cards[3]),
                 pair(performance, appearance),
-                cards[3],
               ]);
             },
           ),
@@ -284,33 +339,47 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-class _UpdateCard extends StatelessWidget {
-  const _UpdateCard({required this.app});
+class _AboutCard extends StatelessWidget {
+  const _AboutCard({super.key, required this.app});
   final AppState app;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: app.updates,
     builder: (context, _) => SectionCard(
-      key: const ValueKey('settings-updates'),
-      title: '软件更新',
-      icon: Icons.system_update_alt_rounded,
+      title: '关于 PaperPlay',
+      icon: Icons.info_outline_rounded,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('当前版本 v$appVersion · Windows x64'),
-          const SizedBox(height: 8),
-          Text(app.updates.message, key: const ValueKey('update-status')),
-          const SizedBox(height: 10),
           Wrap(
             spacing: 8,
-            runSpacing: 6,
+            runSpacing: 8,
             children: [
-              FilledButton.tonalIcon(
+              OutlinedButton(
+                onPressed: () => launchUrl(
+                  Uri.parse('https://github.com/QianYuan1437/PaperPlay'),
+                ),
+                child: const Text('项目主页'),
+              ),
+              OutlinedButton(
+                onPressed: () =>
+                    Process.run('explorer.exe', [app.store.file.parent.path]),
+                child: const Text('打开数据目录'),
+              ),
+              OutlinedButton(
+                onPressed: () => showLicensePage(
+                  context: context,
+                  applicationName: 'PaperPlay',
+                  applicationVersion: appVersion,
+                ),
+                child: const Text('开源许可'),
+              ),
+              OutlinedButton(
+                key: const ValueKey('settings-updates'),
                 onPressed: app.updates.status == UpdateStatus.checking
                     ? null
                     : app.updates.check,
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: Text(
+                child: Text(
                   app.updates.status == UpdateStatus.checking ? '检查中…' : '检查更新',
                 ),
               ),
@@ -324,6 +393,10 @@ class _UpdateCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (app.updates.status != UpdateStatus.idle) ...[
+            const SizedBox(height: 10),
+            Text(app.updates.message, key: const ValueKey('update-status')),
+          ],
         ],
       ),
     ),

@@ -6,10 +6,15 @@ import 'package:paperplay/app_state.dart';
 import 'package:paperplay/models/video_loading.dart';
 import 'package:paperplay/services/library_store.dart';
 import 'package:paperplay/services/playback_controller.dart';
+import 'package:paperplay/services/playback_progress.dart';
 import 'package:paperplay/ui/settings_page.dart';
 import 'package:paperplay/ui/theme.dart';
 
 class _Playback extends ChangeNotifier implements PlaybackController {
+  @override
+  final PlaybackProgress progress = PlaybackProgress();
+  @override
+  void setRememberProgress(bool value) => progress.setEnabled(value);
   @override
   VideoLoading loadingMode = VideoLoading.memory;
   @override

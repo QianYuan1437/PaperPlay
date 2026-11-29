@@ -38,6 +38,7 @@ class MediaEntry {
     this.tags = const [],
     this.bytes = 0,
     this.modified = 0,
+    this.audio,
   });
   final String path;
   final String title;
@@ -47,8 +48,9 @@ class MediaEntry {
   final List<String> tags;
   final int bytes;
   final int modified;
+  final bool? audio;
   String get id => pathKey(path);
-  bool get isAudio => audioExtensions.contains(extension(path));
+  bool get isAudio => audio ?? audioExtensions.contains(extension(path));
   String get format => extension(path).toUpperCase();
 
   Map<String, dynamic> toJson() => {
@@ -60,6 +62,7 @@ class MediaEntry {
     'tags': tags,
     'bytes': bytes,
     'modified': modified,
+    'audio': audio,
   };
   factory MediaEntry.fromJson(Map<String, dynamic> j) => MediaEntry(
     path: j['path'] as String,
@@ -72,6 +75,7 @@ class MediaEntry {
     tags: (j['tags'] as List? ?? []).cast<String>(),
     bytes: j['bytes'] as int? ?? 0,
     modified: j['modified'] as int? ?? 0,
+    audio: j['audio'] as bool?,
   );
 }
 

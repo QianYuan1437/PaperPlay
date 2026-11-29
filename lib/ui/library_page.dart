@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 import '../app_state.dart';
 import '../models/media_entry.dart';
+import '../models/library_sort.dart';
 import 'widgets.dart';
 import 'blur_toggle.dart';
 
@@ -32,6 +33,41 @@ Future<void> importFiles(AppState app, {bool folder = false}) async {
   }
 }
 
+class ImportMenu extends StatelessWidget {
+  const ImportMenu({super.key, required this.app});
+  final AppState app;
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+    menuChildren: [
+      MenuItemButton(
+        onPressed: () => importFiles(app),
+        leadingIcon: const Icon(Icons.insert_drive_file_outlined),
+        child: const Text('导入文件'),
+      ),
+      MenuItemButton(
+        onPressed: () => importFiles(app, folder: true),
+        leadingIcon: const Icon(Icons.folder_open_rounded),
+        child: const Text('导入文件夹'),
+      ),
+    ],
+    builder: (context, controller, _) => FilledButton.icon(
+      key: const ValueKey('import-menu'),
+      onPressed: app.busy
+          ? null
+          : () => controller.isOpen ? controller.close() : controller.open(),
+      icon: const Icon(Icons.add_rounded, size: 18),
+      label: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('导入文件'),
+          SizedBox(width: 6),
+          Icon(Icons.expand_more_rounded, size: 18),
+        ],
+      ),
+    ),
+  );
+}
+
 class LibraryPage extends StatefulWidget {
   const LibraryPage({
     super.key,
@@ -55,6 +91,18 @@ class _LibraryPageState extends State<LibraryPage> {
   String kind = 'all';
   AppState get app => widget.app;
   bool get wallpaper => widget.source == MediaSource.wallpaper;
+  @override
+  void initState() {
+    super.initState();
+    if (wallpaper) sort = app.subscriptionSort;
+  }
+
+  @override
+  void didUpdateWidget(covariant LibraryPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (wallpaper) sort = app.subscriptionSort;
+  }
+
   @override
   void dispose() {
     search.dispose();
@@ -86,7 +134,7 @@ class _LibraryPageState extends State<LibraryPage> {
     final chosen = filtered.where((e) => selected.contains(e.id)).toList();
     final actionItems = chosen.isEmpty ? filtered : chosen;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -110,18 +158,23 @@ class _LibraryPageState extends State<LibraryPage> {
                 ),
               ),
               const SizedBox(width: 10),
-              FilledButton.icon(
-                onPressed: app.busy
-                    ? null
-                    : wallpaper
-                    ? app.scan
-                    : () => importFiles(app),
-                icon: Icon(
-                  wallpaper ? Icons.refresh_rounded : Icons.add_rounded,
-                  size: 18,
+              if (!wallpaper)
+                ImportMenu(app: app)
+              else
+                FilledButton.icon(
+                  onPressed: app.busy
+                      ? null
+                      : wallpaper
+                      ? app.scan
+                      : () => importFiles(app),
+                  icon: Icon(
+                    wallpaper ? Icons.refresh_rounded : Icons.add_rounded,
+                    size: 18,
+                  ),
+                  label: Text(
+                    wallpaper ? (app.busy ? '扫描中…' : '扫描订阅') : '导入文件',
+                  ),
                 ),
-                label: Text(wallpaper ? (app.busy ? '扫描中…' : '扫描订阅') : '导入文件'),
-              ),
               const SizedBox(width: 10),
               FilterChip(
                 label: const Text('我的收藏'),
@@ -132,12 +185,14 @@ class _LibraryPageState extends State<LibraryPage> {
               const SizedBox(width: 12),
               RoundedSelect(
                 value: sort,
-                options: const {
-                  'title': '名称排序',
-                  'recent': '最近修改',
-                  'size': '文件大小',
+                options: librarySortOptions,
+                onSelected: (v) {
+                  setState(() => sort = v);
+                  if (wallpaper) {
+                    app.subscriptionSort = v;
+                    app.changed();
+                  }
                 },
-                onSelected: (v) => setState(() => sort = v),
               ),
             ],
           ),
@@ -172,19 +227,20 @@ class _LibraryPageState extends State<LibraryPage> {
                 onPressed: actionItems.isEmpty
                     ? null
                     : () {
-                        app.playback.play(actionItems, asAudio: false);
+                        app.playback.play(actionItems);
                         widget.openPlayer();
                       },
                 icon: const Icon(Icons.play_arrow_rounded, size: 18),
                 label: Text(chosen.isEmpty ? '播放全部' : '播放所选'),
               ),
-              OutlinedButton.icon(
-                onPressed: actionItems.isEmpty
-                    ? null
-                    : () => app.playback.play(actionItems, asAudio: true),
-                icon: const Icon(Icons.headphones_rounded, size: 18),
-                label: const Text('只听声音'),
-              ),
+              if (wallpaper)
+                OutlinedButton.icon(
+                  onPressed: actionItems.isEmpty
+                      ? null
+                      : () => app.playback.play(actionItems, asAudio: true),
+                  icon: const Icon(Icons.headphones_rounded, size: 18),
+                  label: const Text('只听声音'),
+                ),
               OutlinedButton.icon(
                 onPressed: actionItems.isEmpty
                     ? null
@@ -206,12 +262,6 @@ class _LibraryPageState extends State<LibraryPage> {
                   value: kind,
                   options: const {'all': '全部类型', 'video': '视频', 'audio': '音频'},
                   onSelected: (v) => setState(() => kind = v),
-                ),
-                OutlinedButton(
-                  onPressed: app.busy
-                      ? null
-                      : () => importFiles(app, folder: true),
-                  child: const Text('导入文件夹'),
                 ),
               ],
               if (chosen.isNotEmpty)
@@ -249,57 +299,60 @@ class _LibraryPageState extends State<LibraryPage> {
                           : null,
                     ),
                   )
-                : ScrollConfiguration(
-                    behavior: ScrollConfiguration.of(
-                      context,
-                    ).copyWith(scrollbars: false),
-                    child: Scrollbar(
-                      controller: scroll,
-                      child: ScrollEdgeFade(
-                        child: GridView.builder(
-                          controller: scroll,
-                          padding: const EdgeInsets.only(
-                            top: 16,
-                            bottom: 26,
-                            right: 16,
+                : ClipRect(
+                    key: const ValueKey('library-scroll-viewport'),
+                    child: ScrollConfiguration(
+                      behavior: ScrollConfiguration.of(
+                        context,
+                      ).copyWith(scrollbars: false),
+                      child: Scrollbar(
+                        controller: scroll,
+                        thumbVisibility: true,
+                        child: ScrollEdgeFade(
+                          child: GridView.builder(
+                            controller: scroll,
+                            padding: const EdgeInsets.only(
+                              top: 16,
+                              bottom: 26,
+                              right: 24,
+                            ),
+                            gridDelegate:
+                                const SliverGridDelegateWithMaxCrossAxisExtent(
+                                  maxCrossAxisExtent: 290,
+                                  mainAxisExtent: 226,
+                                  crossAxisSpacing: 12,
+                                  mainAxisSpacing: 12,
+                                ),
+                            itemCount: filtered.length,
+                            itemBuilder: (context, i) {
+                              final item = filtered[i];
+                              return _MediaCard(
+                                entry: item,
+                                selected: selected.contains(item.id),
+                                favorite: app.favorites.contains(item.id),
+                                onSelect: () => setState(() {
+                                  if (!selected.add(item.id)) {
+                                    selected.remove(item.id);
+                                  }
+                                }),
+                                onFavorite: () => app.favorite(item),
+                                onPlay: () {
+                                  app.playback.play(filtered, start: i);
+                                  widget.openPlayer();
+                                },
+                                onAudio: wallpaper
+                                    ? () => app.playback.play([
+                                        item,
+                                      ], asAudio: true)
+                                    : null,
+                                onEnqueue: () {
+                                  app.playback.enqueue([item]);
+                                  _toast('已加入播放队列');
+                                },
+                                onForget: () => _forget([item]),
+                              );
+                            },
                           ),
-                          gridDelegate:
-                              const SliverGridDelegateWithMaxCrossAxisExtent(
-                                maxCrossAxisExtent: 290,
-                                mainAxisExtent: 226,
-                                crossAxisSpacing: 12,
-                                mainAxisSpacing: 12,
-                              ),
-                          itemCount: filtered.length,
-                          itemBuilder: (context, i) {
-                            final item = filtered[i];
-                            return _MediaCard(
-                              entry: item,
-                              selected: selected.contains(item.id),
-                              favorite: app.favorites.contains(item.id),
-                              onSelect: () => setState(() {
-                                if (!selected.add(item.id)) {
-                                  selected.remove(item.id);
-                                }
-                              }),
-                              onFavorite: () => app.favorite(item),
-                              onPlay: () {
-                                app.playback.play(
-                                  filtered,
-                                  start: i,
-                                  asAudio: false,
-                                );
-                                widget.openPlayer();
-                              },
-                              onAudio: () =>
-                                  app.playback.play([item], asAudio: true),
-                              onEnqueue: () {
-                                app.playback.enqueue([item]);
-                                _toast('已加入播放队列');
-                              },
-                              onForget: () => _forget([item]),
-                            );
-                          },
                         ),
                       ),
                     ),
@@ -363,7 +416,8 @@ class _MediaCard extends StatelessWidget {
   final MediaEntry entry;
   final bool selected;
   final bool favorite;
-  final VoidCallback onSelect, onFavorite, onPlay, onAudio, onEnqueue, onForget;
+  final VoidCallback onSelect, onFavorite, onPlay, onEnqueue, onForget;
+  final VoidCallback? onAudio;
   @override
   Widget build(BuildContext context) => Card(
     clipBehavior: Clip.antiAlias,
@@ -466,13 +520,14 @@ class _MediaCard extends StatelessWidget {
                   MenuItemButton(
                     onPressed: onPlay,
                     leadingIcon: const Icon(Icons.play_arrow_rounded),
-                    child: const Text('播放视频'),
+                    child: const Text('播放'),
                   ),
-                  MenuItemButton(
-                    onPressed: onAudio,
-                    leadingIcon: const Icon(Icons.headphones_rounded),
-                    child: const Text('只听声音'),
-                  ),
+                  if (onAudio != null)
+                    MenuItemButton(
+                      onPressed: onAudio,
+                      leadingIcon: const Icon(Icons.headphones_rounded),
+                      child: const Text('只听声音'),
+                    ),
                   MenuItemButton(
                     onPressed: onEnqueue,
                     leadingIcon: const Icon(Icons.playlist_add_rounded),

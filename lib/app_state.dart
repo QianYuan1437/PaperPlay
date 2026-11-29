@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:isolate';
+import 'dart:io';
+import 'package:path/path.dart' as p;
 import 'package:flutter/material.dart';
 import 'models/media_entry.dart';
 import 'models/queue_order.dart';
 import 'models/video_loading.dart';
+import 'models/library_sort.dart';
 import 'services/library_store.dart';
 import 'services/update_service.dart';
 import 'services/playback_controller.dart';
@@ -31,6 +34,10 @@ class AppState extends ChangeNotifier {
   List<MediaEntry> subscriptions = [];
   List<MediaEntry> local = [];
   List<String> manualRoots = [];
+  List<String> localRoots = [];
+  final Set<String> localFiles = {};
+  int localMetadataVersion = 0;
+  String subscriptionSort = 'recent';
   List<String> detectedRoots = [];
   final Set<String> favorites = {};
   final List<SavedPlaylist> playlists = [];
@@ -66,6 +73,18 @@ class AppState extends ChangeNotifier {
       subscriptions = entries('subscriptions');
       local = entries('local');
       manualRoots = (data['manualRoots'] as List? ?? []).cast<String>();
+      localRoots = (data['localRoots'] as List? ?? []).cast<String>();
+      localFiles.addAll(
+        (data['localFiles'] as List? ?? local.map((e) => e.path).toList())
+            .cast<String>()
+            .map(pathKey),
+      );
+      localMetadataVersion = data['localMetadataVersion'] as int? ?? 0;
+      subscriptionSort =
+          librarySortOptions.containsKey(data['subscriptionSort'])
+          ? data['subscriptionSort'] as String
+          : 'recent';
+      playback.progress.restore(data);
       favorites.addAll((data['favorites'] as List? ?? []).cast<String>());
       playlists.addAll(
         (data['playlists'] as List? ?? []).map(
@@ -132,6 +151,12 @@ class AppState extends ChangeNotifier {
     'subscriptions': subscriptions.map((e) => e.toJson()).toList(),
     'local': local.map((e) => e.toJson()).toList(),
     'manualRoots': manualRoots,
+    'localRoots': localRoots,
+    'localFiles': localFiles.toList(),
+    'localMetadataVersion': localMetadataVersion,
+    'subscriptionSort': subscriptionSort,
+    'rememberProgress': playback.progress.enabled,
+    'playbackPositions': Map<String, int>.of(playback.progress.positions),
     'favorites': favorites.toList(),
     'playlists': playlists.map((e) => e.toJson()).toList(),
     'accent': accent,
@@ -252,12 +277,24 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> import(List<String> paths) async {
+  Future<void> import(List<String> paths, {bool trackSources = true}) async {
     if (busy || paths.isEmpty) return;
     busy = true;
     notifyListeners();
     try {
-      final result = await Isolate.run(() => SteamScanner.importLocal(paths));
+      final cache = p.join(store.file.parent.path, 'covers');
+      final result = await Isolate.run(
+        () => SteamScanner.importLocal(paths, coverDirectory: cache),
+      );
+      for (final path in paths) {
+        if (!trackSources) continue;
+        if (await Directory(path).exists() &&
+            !localRoots.any((root) => pathKey(root) == pathKey(path))) {
+          localRoots.add(p.normalize(p.absolute(path)));
+        } else if (await File(path).exists()) {
+          localFiles.add(pathKey(path));
+        }
+      }
       final byId = {for (final e in local) e.id: e};
       for (final item in result.items) {
         byId[item.id] = item;
@@ -280,7 +317,31 @@ class AppState extends ChangeNotifier {
     local.removeWhere((e) => ids.contains(e.id));
     subscriptions.removeWhere((e) => ids.contains(e.id));
     favorites.removeAll(ids);
+    localFiles.removeAll(ids);
     changed();
+  }
+
+  void removeLocalRoot(String root) {
+    localRoots.removeWhere((value) => pathKey(value) == pathKey(root));
+    final removed = local
+        .where(
+          (entry) =>
+              p.isWithin(pathKey(root), entry.id) &&
+              !localFiles.contains(entry.id) &&
+              !localRoots.any((other) => p.isWithin(pathKey(other), entry.id)),
+        )
+        .toList();
+    local.removeWhere((entry) => removed.contains(entry));
+    favorites.removeAll(removed.map((entry) => entry.id));
+    changed();
+  }
+
+  Future<void> refreshLocalMedia() async {
+    if (busy) return;
+    final paths = {...localRoots, ...local.map((entry) => entry.path)}.toList();
+    if (paths.isNotEmpty) await import(paths, trackSources: false);
+    localMetadataVersion = 1;
+    persist();
   }
 
   void savePlaylist(String name, List<MediaEntry> items) {

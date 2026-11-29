@@ -24,7 +24,10 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int index = 0;
   int settingsVisit = 0;
-  void go(int value) => setState(() => index = value);
+  void go(int value) => setState(() {
+    index = value;
+    if (value == 5) settingsVisit = 0;
+  });
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.app,
@@ -82,7 +85,11 @@ class _AppShellState extends State<AppShell> {
           openPlayer: () => go(3),
         ),
         6 => PerformancePage(app: app),
-        _ => SettingsPage(key: ValueKey(settingsVisit), app: app),
+        _ => SettingsPage(
+          key: ValueKey(settingsVisit),
+          app: app,
+          showAbout: settingsVisit > 0,
+        ),
       };
       return Scaffold(
         body: Column(

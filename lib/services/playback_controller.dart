@@ -7,6 +7,7 @@ import '../models/media_entry.dart';
 import '../models/queue_order.dart';
 import '../models/video_loading.dart';
 import 'playback_diagnostics.dart';
+import 'playback_progress.dart';
 
 class PlaybackController extends ChangeNotifier {
   PlaybackController() {
@@ -21,6 +22,9 @@ class PlaybackController extends ChangeNotifier {
     video = VideoController(player);
     _subscriptions.add(
       player.stream.completed.listen((done) {
+        if (done && !_opening && _loadedItem != null) {
+          progress.positions.remove(_loadedItem!.id);
+        }
         if (done && !_opening) unawaited(next(manual: false));
       }),
     );
@@ -42,7 +46,18 @@ class PlaybackController extends ChangeNotifier {
       }),
     );
     _subscriptions.add(
-      player.stream.position.listen((_) => _diagnostics.progress()),
+      player.stream.position.listen((_) {
+        _diagnostics.progress();
+        captureProgress();
+        final now = DateTime.now();
+        if (progress.enabled &&
+            !_opening &&
+            _loaded &&
+            now.difference(_lastCheckpoint).inSeconds >= 10) {
+          _lastCheckpoint = now;
+          onPersist?.call();
+        }
+      }),
     );
   }
   late final PlaybackDiagnostics _diagnostics;
@@ -52,6 +67,27 @@ class PlaybackController extends ChangeNotifier {
   late final VideoController video;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   final List<MediaEntry> queue = [];
+  final PlaybackProgress progress = PlaybackProgress();
+  MediaEntry? _loadedItem;
+  DateTime _lastCheckpoint = DateTime.now();
+
+  void captureProgress() {
+    if (_loaded && !_opening && _loadedItem != null) {
+      progress.record(
+        _loadedItem!.id,
+        player.state.position,
+        player.state.duration,
+        completed: player.state.completed,
+      );
+    }
+  }
+
+  void setRememberProgress(bool value) {
+    progress.setEnabled(value);
+    captureProgress();
+    _changed();
+  }
+
   final List<MediaEntry> _history = [];
   int index = 0;
   PlayMode mode = PlayMode.repeatAll;
@@ -143,6 +179,7 @@ class PlaybackController extends ChangeNotifier {
       });
 
   Future<void> _open() async {
+    captureProgress();
     _mediaGeneration++;
     _seekRevision++;
     _opening = true;
@@ -166,7 +203,11 @@ class PlaybackController extends ChangeNotifier {
             await player.stop();
             await player.setVideoTrack(VideoTrack.auto());
           }
-          await player.open(Media(item.path), play: false);
+          await player.open(
+            Media(item.path, start: progress.start(item.id)),
+            play: false,
+          );
+          _loadedItem = item;
           _loaded = true;
           if (videoDisabled) {
             // open() returns before mpv publishes track metadata. Wait for the
@@ -215,6 +256,8 @@ class PlaybackController extends ChangeNotifier {
       await player.playOrPause();
       if (videoDisabled) await _applyVideoPolicy();
     }
+    captureProgress();
+    _changed();
   });
 
   Future<void> setLoading(VideoLoading value, {int? cacheMiB}) =>
@@ -255,6 +298,8 @@ class PlaybackController extends ChangeNotifier {
         milliseconds: position.inMilliseconds.clamp(0, duration.inMilliseconds),
       );
       await player.seek(target);
+      progress.record(_loadedItem!.id, target, duration);
+      onPersist?.call();
     });
   }
 
@@ -346,6 +391,8 @@ class PlaybackController extends ChangeNotifier {
     _changed();
   });
   Future<void> clear() => _serial(() async {
+    captureProgress();
+    _loaded = false;
     _mediaGeneration++;
     _resumeAfterSuppression = false;
     await player.stop();
@@ -361,6 +408,8 @@ class PlaybackController extends ChangeNotifier {
     final wasCurrent = value == index;
     queue.removeAt(value);
     if (queue.isEmpty) {
+      captureProgress();
+      _loaded = false;
       await player.stop();
       index = 0;
       _loaded = false;
