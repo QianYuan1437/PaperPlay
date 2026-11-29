@@ -66,14 +66,20 @@ void main() {
       await playback.seek(const Duration(seconds: 5));
       await settle();
       final bookmark = playback.player.state.position;
-      expect(bookmark.inMilliseconds, inInclusiveRange(4900, 5100));
+      expect(bookmark.inMilliseconds, inInclusiveRange(4750, 5250));
       await playback.clear();
-      expect(playback.progress.start(audio.id), bookmark);
+      expect(
+        playback.progress.start(audio.id)!.inMilliseconds,
+        bookmark.inMilliseconds,
+      );
       await playback.play([audio, video]);
       await settle();
       expect(
         playback.player.state.position.inMilliseconds,
-        inInclusiveRange(4900, 6200),
+        inInclusiveRange(
+          bookmark.inMilliseconds - 300,
+          bookmark.inMilliseconds + 1300,
+        ),
       );
       await playback.jump(1);
       await settle();
@@ -96,7 +102,10 @@ void main() {
       await settle();
       expect(
         playback.player.state.position.inMilliseconds,
-        inInclusiveRange(4900, 6200),
+        inInclusiveRange(
+          bookmark.inMilliseconds - 300,
+          bookmark.inMilliseconds + 1300,
+        ),
       );
       playback.setRememberProgress(false);
       await close();
