@@ -19,6 +19,12 @@ Windows 上的 **Wallpaper Engine 视频订阅管理器与本地影音播放器*
 - **检查更新**：设置中手动检查 GitHub 最新正式 Release；点击侧栏版本号可直接跳转并检查，发现更新后打开发布页下载；匿名 API 限流时自动使用官方 Release 页面作为备用检查路径。
 - **统一图标**：浅黄色背景、透明外缘、双齿轮轮廓与放大播放符号。应用内、任务栏与托盘图标按播放引擎状态显示三角 / 暂停；桌面快捷方式使用静态品牌图标。
 
+## v1.0.15
+
+修复前后切换视频时，视频区域短暂闪出启动封面或纯音频背景的问题：解码器重置期间不再依据空的视频尺寸判断为音频文件，切歌保留原视频显示组件。纯音频切回视频时仍等待视频尺寸就绪后淡出封面。
+
+核查记忆播放进度：使用约 500 MB 和 1.5 GB 的 1080p H.264 测试文件，验证硬盘直读、128 MB 内存缓存下的连续前后切换、暂停/播放中的音频模式切换及独立进程重启续播。恢复继续使用原生起播位置，不整段载入文件或通过播放后反复跳转恢复。新增画面覆盖层和跨进程续播回归，随 Windows CI 与 Release 构建执行。
+
 ## v1.0.14
 
 订阅库默认按「最近修改」排序，可在设置中选择并保存；新增「记忆播放进度」，按文件记录视频与音频的位置，切歌或重启后续播，播放完毕从头开始，关闭选项清除记录。
@@ -110,11 +116,15 @@ flutter analyze
 flutter test
 flutter test integration_test/playback_test.dart -d windows --dart-define="TEST_MEDIA=$((Get-Location).Path)/test/fixtures/sample.mp4"
 flutter test integration_test/interaction_test.dart -d windows --dart-define="TEST_MEDIA=$((Get-Location).Path)/test/fixtures/sample.mp4"
+flutter test integration_test/video_switch_surface_test.dart -d windows
+flutter test integration_test/large_resume_test.dart -d windows
 flutter build windows --release
-./tool/package.ps1 -Version 1.0.12
+./tool/package.ps1 -Version 1.0.15
 ```
 
 只保留 `windows/` 平台；Pages 是独立静态介绍站，不是 Flutter Web。测试视频由 FFmpeg 的 `testsrc2` 与 `sine` 合成，不包含用户订阅内容。
+
+大文件续播测试默认使用短视频。可用 `tool/make_large_media_fixture.ps1` 生成约 500 MB / 1.5 GB 文件，再通过 `RESUME_A`、`RESUME_B` 的 `--dart-define` 指定路径；`RESUME_ROUNDS` 控制往返次数。指定相同的 `RESUME_STORE`，分别以 `RESUME_PHASE=seed` 和 `RESUME_PHASE=restore` 启动两次测试，即可校验跨进程恢复。测试使用独立媒体库，不修改个人配置。
 
 `Windows CI` 检查格式、静态分析、单元/组件测试、原生播放器/托盘集成测试并编译 Windows。`Windows Release` 可在 Actions 手动输入 `X.Y.Z` 触发，或推送 `vX.Y.Z` 标签；每次发布新版本，保留历史 Release，不覆盖既有发布。
 

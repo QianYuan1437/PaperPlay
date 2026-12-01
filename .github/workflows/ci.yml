@@ -29,6 +29,16 @@ jobs:
         run: flutter test integration_test/playback_test.dart -d windows --dart-define="SCREENSHOT_DIR=${{ github.workspace }}/artifacts/ui" --dart-define=HEADLESS_AUDIO=true --dart-define="TEST_MEDIA=${{ github.workspace }}/test/fixtures/sample.mp4"
       - name: Playback bookmark and restart regression
         run: flutter test integration_test/progress_resume_test.dart -d windows
+      - name: Bookmark recovery in a new process
+        shell: pwsh
+        run: |
+          $store = Join-Path $env:RUNNER_TEMP 'paperplay-resume-ci'
+          flutter test integration_test/large_resume_test.dart -d windows --dart-define=RESUME_PHASE=seed --dart-define="RESUME_STORE=$store"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter test integration_test/large_resume_test.dart -d windows --dart-define=RESUME_PHASE=restore --dart-define="RESUME_STORE=$store"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Video switching placeholder regression
+        run: flutter test integration_test/video_switch_surface_test.dart -d windows
       - name: Restored video first-play regression
         run: flutter test integration_test/restore_playback_test.dart -d windows --dart-define="TEST_MEDIA=${{ github.workspace }}/test/fixtures/sample.mp4"
       - name: Audio to video surface regression
