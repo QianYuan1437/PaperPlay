@@ -53,10 +53,12 @@ void main() {
       final durations = <int>[];
       final engineDurations = <int>[];
       var reused = true;
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < 6; i++) {
+        final fast = i < 3;
+        await playback.setFastAudioSwitch(fast);
         await playback.setAudioOnly(true);
         await tester.pumpAndSettle();
-        expect(playback.player.state.track.video.id, 'no');
+        expect(playback.player.state.track.video.id == 'no', !fast);
         expect(
           tester
               .widget<AnimatedOpacity>(
@@ -71,6 +73,13 @@ void main() {
         final watch = Stopwatch()..start();
         await playback.setAudioOnly(false);
         engineDurations.add(watch.elapsedMilliseconds);
+        while (!playback.videoReady && watch.elapsed.inSeconds < 10) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 16)),
+          );
+          await tester.pump();
+        }
+        expect(playback.videoReady, isTrue);
         await tester.pumpAndSettle();
         durations.add(watch.elapsedMilliseconds);
         reused &= identical(tester.state(find.byType(Video)), surface);

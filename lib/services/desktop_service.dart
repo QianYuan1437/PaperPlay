@@ -27,6 +27,7 @@ class DesktopService with WindowListener, TrayListener, WidgetsBindingObserver {
         !_quitting &&
         app.windowVisible.value &&
         app.playback.playing &&
+        !app.playback.audioOnly &&
         !app.playback.videoDisabled &&
         app.playback.current != null &&
         !app.playback.current!.isAudio;

@@ -16,5 +16,6 @@ get_target_property(VIDEO_SOURCES media_kit_video_plugin SOURCES)
 list(FILTER VIDEO_SOURCES EXCLUDE REGEX "(^|/)(video_output|angle_surface_manager)\\.cc$")
 set_property(TARGET media_kit_video_plugin PROPERTY SOURCES "${VIDEO_SOURCES}")
 target_sources(media_kit_video_plugin PRIVATE
-  "${PATCH_DIR}/video_output.cc" "${PATCH_DIR}/angle_surface_manager.cc")
+  "${PATCH_DIR}/video_output.cc" "${PATCH_DIR}/angle_surface_manager.cc"
+  "${PATCH_DIR}/frame_state.cc")
 target_include_directories(media_kit_video_plugin PRIVATE "${MEDIA_KIT_DIR}")

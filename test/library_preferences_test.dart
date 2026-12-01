@@ -23,6 +23,8 @@ class _Player implements Player {
 }
 
 class _Playback extends ChangeNotifier implements PlaybackController {
+  @override
+  bool fastAudioSwitch = true;
   List<MediaEntry>? played;
   @override
   Future<void> play(

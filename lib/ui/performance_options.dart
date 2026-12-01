@@ -15,6 +15,15 @@ class PerformanceOptions extends StatelessWidget {
         builder: (context, _) => Column(
           children: [
             ListTile(
+              title: const Text('音频模式'),
+              trailing: RoundedSelect(
+                key: const ValueKey('audio-switch-strategy'),
+                value: app.playback.fastAudioSwitch,
+                options: const {true: '快速切换', false: '节省资源'},
+                onSelected: app.playback.setFastAudioSwitch,
+              ),
+            ),
+            ListTile(
               title: const Text('视频加载方式'),
               trailing: RoundedSelect(
                 key: const ValueKey('video-loading-mode'),

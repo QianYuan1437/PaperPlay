@@ -8,7 +8,7 @@ Windows 上的 **Wallpaper Engine 视频订阅管理器与本地影音播放器*
 
 - **订阅管理**：自动读取 Steam 注册表和 `libraryfolders.vdf`，发现多个库中的 `steamapps/workshop/content/431960`；读取 `project.json` 视频项目、预览、标题和标签。缓存浏览、搜索、收藏、排序、批量操作。
 - **播放队列**：视频或纯音频模式；顺序播放（末尾停止）、随机播放（避免连续重复）、单曲循环、列表循环；拖动排序、上一首/下一首、保存/重命名/更新/删除播放列表。
-- **视频播放**：使用 media_kit / libmpv，支持播放暂停、进度、音量、全屏。纯音频模式禁用视频轨道。托盘支持恢复窗口、暂停、切歌和退出。
+- **视频播放**：使用 media_kit / libmpv，支持播放暂停、进度、音量、全屏。纯音频界面可选快速切换或节省资源；后台停止解码设置优先生效。托盘支持恢复窗口、暂停、切歌和退出。
 - **本地媒体**：导入文件或递归导入文件夹，支持 MP4、MKV、WebM、MOV、AVI 等视频和 MP3、FLAC、WAV、M4A、OGG 等音频，共享收藏与播放列表。
 - **统一外观**：八种主题色、浅色/深色/跟随系统；卡片、菜单、下拉项与对话框统一圆角。
 - **预览隐私**：标题栏、设置和媒体列表中的「模糊预览」同步，覆盖所有封面与视频画面，控件保持清晰并持久保存；不会改变原始媒体文件。
@@ -18,6 +18,14 @@ Windows 上的 **Wallpaper Engine 视频订阅管理器与本地影音播放器*
 - **窗口材质**：纯色、透明、亚克力、云母，背景不透明度与减少动效；性能页与设置共用配置。亚克力需要 Windows 10 1803+，云母需要 Windows 11，旧系统自动回退纯色。系统透明效果/节能策略可能影响材质呈现。
 - **检查更新**：设置中手动检查 GitHub 最新正式 Release；点击侧栏版本号可直接跳转并检查，发现更新后打开发布页下载；匿名 API 限流时自动使用官方 Release 页面作为备用检查路径。
 - **统一图标**：浅黄色背景、透明外缘、双齿轮轮廓与放大播放符号。应用内、任务栏与托盘图标按播放引擎状态显示三角 / 暂停；桌面快捷方式使用静态品牌图标。
+
+## v1.0.17
+
+切换视频或从纯音频恢复时，等待第一帧真正渲染完成再显示画面；同分辨率复用纹理也不会残留旧视频。原生帧同步只读取轻量状态，不复制视频图像、不增加整文件缓存。取消恢复画面时额外的封面淡出等待。
+
+设置和性能页共用「音频模式：快速切换 / 节省资源」。默认快速切换在音频界面保留视频解码，避免重新启用视频轨道导致播放时钟停顿；代价是前台资源占用较高。节省资源模式关闭视频解码，切回时需要重新解码，但不会显示陈旧画面。后台停止视频解码开关始终优先，纯音频界面允许显示器休眠。选择、暂停状态和播放进度均持久保存。
+
+新增真实纹理像素测试，覆盖同分辨率切换、分辨率改变，以及两种策略下播放/暂停时的音频恢复；复测约 500 MB / 1.5 GB 文件的连续续播与独立进程重启。
 
 ## v1.0.16
 
@@ -100,7 +108,7 @@ Windows 上的 **Wallpaper Engine 视频订阅管理器与本地影音播放器*
 1. 下载安装版 EXE，或把便携 ZIP **完整解压**，运行 `paperplay.exe`。请保留全部 DLL 与 `data` 文件夹。
 2. 启动后自动扫描 Steam。无结果时，在设置中添加 Steam 根目录、库目录或 `431960` 文件夹，然后扫描。
 3. 在订阅库选择媒体，播放或加入队列。队列可拖动排序，并保存为命名列表；要编辑已存列表，加载后调整队列，再选择「用当前队列更新」。
-4. 点击「只听声音」关闭视频轨道；标题栏「收起到托盘」隐藏窗口并继续播放。默认关闭窗口也收起到托盘，从托盘菜单退出。
+4. 点击「只听声音」切到音频界面；设置/性能中的音频模式可选快速切换或关闭视频解码以节省资源。标题栏「收起到托盘」隐藏窗口并继续播放，默认后台停止视频解码。默认关闭窗口也收起到托盘，从托盘菜单退出。
 
 扫描仅包含本机已下载且 `type=video` 的项目。scene、web、application 不作为视频播放，不解包 `scene.pkg`。Steam 负责下载与订阅更新；本应用不查询在线订阅状态。缓存可能包含已取消订阅或暂时离线的项目，播放时自动跳过缺失文件，也可手动移出记录。移出记录**不删除磁盘文件、不取消订阅**，再次扫描会重新发现仍在磁盘中的项目。
 
@@ -117,9 +125,10 @@ flutter test
 flutter test integration_test/playback_test.dart -d windows --dart-define="TEST_MEDIA=$((Get-Location).Path)/test/fixtures/sample.mp4"
 flutter test integration_test/interaction_test.dart -d windows --dart-define="TEST_MEDIA=$((Get-Location).Path)/test/fixtures/sample.mp4"
 flutter test integration_test/video_switch_surface_test.dart -d windows
+flutter test integration_test/video_transition_test.dart -d windows
 flutter test integration_test/large_resume_test.dart -d windows
 flutter build windows --release
-./tool/package.ps1 -Version 1.0.16
+./tool/package.ps1 -Version 1.0.17
 ```
 
 只保留 `windows/` 平台；Pages 是独立静态介绍站，不是 Flutter Web。测试视频由 FFmpeg 的 `testsrc2` 与 `sine` 合成，不包含用户订阅内容。

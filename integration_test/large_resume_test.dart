@@ -102,6 +102,7 @@ void main() {
               }
               return ended &&
                   playback.current?.id == entries[index].id &&
+                  (playback.audioOnly || playback.videoReady) &&
                   (playback.player.state.position - target).abs() <
                       const Duration(milliseconds: 700) &&
                   playback.player.state.duration > Duration.zero;
@@ -121,6 +122,7 @@ void main() {
 
           try {
             if (!restore) {
+              await playback.setFastAudioSwitch(true);
               await playback.setLoading(mode, cacheMiB: 128);
               await playback.play(entries);
               await waitFor(
@@ -194,11 +196,27 @@ void main() {
                     moving + const Duration(milliseconds: 120),
               );
               final audioPosition = playback.player.state.position;
+              final resumeClock = Stopwatch()..start();
               await playback.setAudioOnly(false);
               await waitFor(
                 () =>
+                    playback.videoReady &&
                     playback.player.state.position >
-                    audioPosition + const Duration(milliseconds: 120),
+                        audioPosition + const Duration(milliseconds: 120),
+              );
+              metrics.add({
+                'mode': mode.name,
+                'action': 'running-audio-video-resume',
+                'ms': resumeClock.elapsedMilliseconds,
+                'advancedMs': (playback.player.state.position - audioPosition)
+                    .inMilliseconds,
+              });
+              expect(
+                resumeClock.elapsed -
+                    (playback.player.state.position - audioPosition),
+                lessThan(const Duration(milliseconds: 500)),
+                reason:
+                    'Fast audio switching must not stall the playback clock',
               );
               expect(playback.current!.id, entries[1].id);
               expect(playback.playing, isTrue);
@@ -207,6 +225,9 @@ void main() {
                 lessThan(1800),
               );
               await playback.player.pause();
+              // Persist both strategies: disk uses fast switching, memory uses
+              // resource saving. The restart phase must restore that choice.
+              await playback.setFastAudioSwitch(mode == VideoLoading.disk);
               await playback.setAudioOnly(mode == VideoLoading.memory);
             } else {
               final saved = await store.load();
@@ -221,6 +242,7 @@ void main() {
               final target = playback.progress.start(entries[1].id)!;
               expect(playback.loadingMode, mode);
               expect(playback.videoCacheMiB, 128);
+              expect(playback.fastAudioSwitch, mode == VideoLoading.disk);
               expect(playback.audioOnly, mode == VideoLoading.memory);
               await openAt(playback.toggle, target, 1, 'cold-restart');
               final before = playback.player.state.position;
@@ -231,6 +253,7 @@ void main() {
               // Cached dimensions alone can still describe the previous output.
               await waitFor(
                 () async =>
+                    playback.videoReady &&
                     (playback.player.state.videoParams.w ?? 0) > 0 &&
                     (await native.getProperty(
                       'video-out-params/pixelformat',

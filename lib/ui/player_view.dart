@@ -1,7 +1,7 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:media_kit/media_kit.dart' show VideoParams, Tracks;
+import 'package:media_kit/media_kit.dart' show Tracks;
 import 'package:media_kit_video/media_kit_video.dart';
 import '../app_state.dart';
 import '../models/queue_order.dart';
@@ -50,189 +50,182 @@ class _PlayerViewState extends State<PlayerView> {
     builder: (context, _) => StreamBuilder<Tracks>(
       stream: playback.player.stream.tracks,
       initialData: playback.player.state.tracks,
-      builder: (context, _) => StreamBuilder<VideoParams>(
-        stream: playback.player.stream.videoParams,
-        initialData: playback.player.state.videoParams,
-        builder: (context, parameters) {
-          final item = playback.current;
-          final blur = PreviewPrivacy.of(context);
-          final tracks = playback.player.state.tracks;
-          final hasAudio = tracks.audio.any(
-            (track) => track.id != 'auto' && track.id != 'no',
-          );
-          final hasVideo = tracks.video.any(
-            (track) => track.id != 'auto' && track.id != 'no',
-          );
-          final wantsAudio = playback.audioOnly || (item?.isAudio ?? false);
-          if (wantsAudio) {
-            _holdingAudioCover = true;
-          } else if (!playback.opening &&
-              (parameters.data?.w ?? 0) > 0 &&
-              (parameters.data?.h ?? 0) > 0) {
-            _holdingAudioCover = false;
-          }
-          // Empty dimensions are normal while replacing a decoder. They do not
-          // mean the new item is audio-only. Keep the audio cover only when the
-          // user is actually returning from audio mode, until video is ready.
-          final showAudio =
-              wantsAudio ||
-              _holdingAudioCover ||
-              (playback.mediaLoaded &&
-                  !playback.opening &&
-                  hasAudio &&
-                  !hasVideo);
-          final content = item == null
-              ? Container(
-                  color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  child: Center(
-                    child: EmptyState(
-                      icon: Icons.play_circle_outline_rounded,
-                      title: '',
-                      description: '',
-                      compact: compact,
-                    ),
+      builder: (context, parameters) {
+        final item = playback.current;
+        final blur = PreviewPrivacy.of(context);
+        final tracks = parameters.data ?? playback.player.state.tracks;
+        final hasAudio = tracks.audio.any(
+          (track) => track.id != 'auto' && track.id != 'no',
+        );
+        final hasVideo = tracks.video.any(
+          (track) => track.id != 'auto' && track.id != 'no',
+        );
+        final wantsAudio = playback.audioOnly || (item?.isAudio ?? false);
+        if (wantsAudio) {
+          _holdingAudioCover = true;
+        } else if (!playback.opening && playback.videoReady) {
+          _holdingAudioCover = false;
+        }
+        // Hold the audio cover until a fresh native frame has been rendered.
+        // Dimensions can still describe a frozen frame from before audio mode.
+        final showAudio =
+            wantsAudio ||
+            _holdingAudioCover ||
+            (playback.mediaLoaded &&
+                !playback.opening &&
+                hasAudio &&
+                !hasVideo);
+        final content = item == null
+            ? Container(
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                child: Center(
+                  child: EmptyState(
+                    icon: Icons.play_circle_outline_rounded,
+                    title: '',
+                    description: '',
+                    compact: compact,
                   ),
-                )
-              : Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (!item.isAudio)
-                      Visibility(
-                        visible: !playback.audioOnly,
-                        maintainState: true,
-                        child: Video(
-                          controller: playback.video,
-                          wakelock: false,
-                          pauseUponEnteringBackgroundMode: false,
-                          resumeUponEnteringForegroundMode: false,
-                          controls: (state) => Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              if (blur)
-                                Positioned.fill(
-                                  child: IgnorePointer(
-                                    child: ClipRect(
-                                      child: BackdropFilter(
-                                        filter: ui.ImageFilter.blur(
-                                          sigmaX: 18,
-                                          sigmaY: 18,
-                                        ),
-                                        child: const ColoredBox(
-                                          color: Color(0x18000000),
-                                        ),
-                                      ),
-                                    ),
+                ),
+              )
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (!item.isAudio)
+                    Visibility(
+                      visible: !playback.audioOnly,
+                      maintainState: true,
+                      child: Video(
+                        controller: playback.video,
+                        wakelock: false,
+                        pauseUponEnteringBackgroundMode: false,
+                        resumeUponEnteringForegroundMode: false,
+                        controls: (state) => Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (!playback.videoReady)
+                              const Positioned.fill(
+                                child: IgnorePointer(
+                                  child: ColoredBox(
+                                    key: ValueKey('video-transition-cover'),
+                                    color: Colors.black,
                                   ),
                                 ),
-                              if (!playback.mediaLoaded && !playback.opening)
-                                Positioned.fill(
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      MediaArt(entry: item, radius: 0),
-                                      Center(
-                                        child: FilledButton.icon(
-                                          key: const ValueKey(
-                                            'load-restored-video',
-                                          ),
-                                          onPressed: playback.opening
-                                              ? null
-                                              : playback.toggle,
-                                          icon: Icon(
-                                            playback.opening
-                                                ? Icons.hourglass_top_rounded
-                                                : Icons.play_arrow_rounded,
-                                          ),
-                                          label: Text(
-                                            playback.opening ? '加载中…' : '播放',
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              else
-                                _VideoControls(
-                                  playback: playback,
-                                  state: state,
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    IgnorePointer(
-                      ignoring: !showAudio,
-                      child: ExcludeSemantics(
-                        excluding: !showAudio,
-                        child: AnimatedOpacity(
-                          key: const ValueKey('audio-mode-cover'),
-                          opacity: showAudio ? 1 : 0,
-                          duration:
-                              playback.audioOnly ||
-                                  MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : const Duration(milliseconds: 140),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  Theme.of(
-                                    context,
-                                  ).colorScheme.primaryContainer,
-                                  Theme.of(
-                                    context,
-                                  ).colorScheme.surfaceContainerLow,
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
                               ),
-                            ),
-                            child: Center(
-                              child: SingleChildScrollView(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.headphones_rounded,
-                                      size: compact ? 44 : 76,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.primary,
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 24,
+                            if (blur)
+                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child: ClipRect(
+                                    child: BackdropFilter(
+                                      filter: ui.ImageFilter.blur(
+                                        sigmaX: 18,
+                                        sigmaY: 18,
                                       ),
-                                      child: Text(
-                                        item.title,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 17,
+                                      child: const ColoredBox(
+                                        color: Color(0x18000000),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (!playback.mediaLoaded && !playback.opening)
+                              Positioned.fill(
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    MediaArt(entry: item, radius: 0),
+                                    Center(
+                                      child: FilledButton.icon(
+                                        key: const ValueKey(
+                                          'load-restored-video',
+                                        ),
+                                        onPressed: playback.opening
+                                            ? null
+                                            : playback.toggle,
+                                        icon: Icon(
+                                          playback.opening
+                                              ? Icons.hourglass_top_rounded
+                                              : Icons.play_arrow_rounded,
+                                        ),
+                                        label: Text(
+                                          playback.opening ? '加载中…' : '播放',
                                         ),
                                       ),
                                     ),
                                   ],
                                 ),
+                              )
+                            else
+                              _VideoControls(playback: playback, state: state),
+                          ],
+                        ),
+                      ),
+                    ),
+                  IgnorePointer(
+                    ignoring: !showAudio,
+                    child: ExcludeSemantics(
+                      excluding: !showAudio,
+                      child: AnimatedOpacity(
+                        key: const ValueKey('audio-mode-cover'),
+                        opacity: showAudio ? 1 : 0,
+                        duration: Duration.zero,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                Theme.of(context).colorScheme.primaryContainer,
+                                Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerLow,
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                          ),
+                          child: Center(
+                            child: SingleChildScrollView(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.headphones_rounded,
+                                    size: compact ? 44 : 76,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 24,
+                                    ),
+                                    child: Text(
+                                      item.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 17,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ],
-                );
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: fill
-                ? SizedBox.expand(child: content)
-                : AspectRatio(aspectRatio: 16 / 9, child: content),
-          );
-        },
-      ),
+                  ),
+                ],
+              );
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: fill
+              ? SizedBox.expand(child: content)
+              : AspectRatio(aspectRatio: 16 / 9, child: content),
+        );
+      },
     ),
   );
 }

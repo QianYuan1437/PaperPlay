@@ -1,7 +1,7 @@
 # Windows texture synchronization patch
 
 The two C++ files are from media_kit_video 2.0.1, under the accompanying MIT license.
-Only the texture race fixes from [upstream PR #1468](https://github.com/media-kit/media-kit/pull/1468)
+The texture race fixes from [upstream PR #1468](https://github.com/media-kit/media-kit/pull/1468)
 are backported; the unrelated device-loss recovery change is not included.
 
 - Publish the new texture ID under the descriptor-map lock, after insertion.
@@ -15,3 +15,18 @@ and repeated seeking; `STRESS_MEDIA` can select a 4K or large local test fixture
 Debug builds also invoke the real texture callback in the registration/publication
 gap, asserting that it returns no descriptor until publication. This deterministically
 detects the early-ID map lookup race; it is compiled out of release builds.
+
+PaperPlay also adds a first-frame fence (`frame_state.cc`). The `on_load` hook
+arms it after the old file stops; re-enabling a video track arms it before the
+track change. `Render` captures the request before drawing, then acknowledges
+it after drawing and notifying Flutter. Only `MPV_RENDER_FRAME_INFO_PRESENT`
+without `REDRAW`/`REPEAT` qualifies. Old in-flight frames cannot acknowledge a
+new request. The OpenGL frame-info query runs inside the active EGL context.
+
+The two exported fence functions only access a mutex-protected map. They do
+not call libmpv, wait for rendering, or copy pixels. Dart polls during a transition
+and keeps the old texture covered until the renderer acknowledges a fresh frame.
+This covers equal-size file changes and audio-to-video restoration, where texture
+IDs and dimensions may never change. `integration_test/video_transition_test.dart`
+checks real rendered pixels with synthetic red/blue clips, including paused
+restoration and resolution changes; it also verifies the Video state is reused.

@@ -53,7 +53,7 @@ void main() {
       final app = AppState(
         LibraryStore(File(p.join(temporary.path, 'library.json'))),
         playback,
-        updates: UpdateService(fetch: () async => {'tag_name': 'v1.0.17'}),
+        updates: UpdateService(fetch: () async => {'tag_name': 'v1.0.18'}),
       );
       await app.initialize();
       app.autoScan = false;
@@ -102,6 +102,7 @@ void main() {
       app.blurPreviews = true;
       app.changed();
       playback.setMode(PlayMode.sequential);
+      await playback.setFastAudioSwitch(false);
       await playback.play([first, second]);
       await tester.runAsync(() async {
         await Future<void>.delayed(const Duration(milliseconds: 1200));
@@ -413,7 +414,7 @@ void main() {
       expect(app.blurPreviews, isTrue);
       await tester.tap(find.byKey(const ValueKey('sidebar-version')));
       await tester.pumpAndSettle();
-      expect(find.text('发现新版本 v1.0.17'), findsOneWidget);
+      expect(find.text('发现新版本 v1.0.18'), findsOneWidget);
       expect(find.text('查看并下载更新'), findsOneWidget);
       await tester.ensureVisible(find.text('关于 PaperPlay'));
       await tester.pumpAndSettle();

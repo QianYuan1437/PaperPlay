@@ -12,6 +12,8 @@ import 'package:paperplay/ui/theme.dart';
 
 class _Playback extends ChangeNotifier implements PlaybackController {
   @override
+  bool fastAudioSwitch = true;
+  @override
   final PlaybackProgress progress = PlaybackProgress();
   @override
   void setRememberProgress(bool value) => progress.setEnabled(value);

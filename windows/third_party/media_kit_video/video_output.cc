@@ -7,6 +7,7 @@
 // LICENSE file.
 
 #include "video_output.h"
+#include "frame_state.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -28,6 +29,7 @@ VideoOutput::VideoOutput(int64_t handle,
       configuration_(configuration),
       registrar_(registrar),
       thread_pool_ref_(thread_pool_ref) {
+  PaperPlayRegisterVideo(handle);
   // The constructor must be invoked through the thread pool, because
   // |ANGLESurfaceManager| & libmpv render context creation can conflict with
   // the existing |Render| or |Resize| calls from another |VideoOutput|
@@ -146,6 +148,7 @@ VideoOutput::~VideoOutput() {
   thread_pool_ref_->Post([render_context = render_context_]() {
     mpv_render_context_free(render_context);
   });
+  PaperPlayForgetVideo(reinterpret_cast<int64_t>(handle_));
 }
 
 void VideoOutput::NotifyRender() {
@@ -158,9 +161,17 @@ void VideoOutput::NotifyRender() {
 
 void VideoOutput::Render() {
   if (texture_id_) {
+    const auto handle = reinterpret_cast<int64_t>(handle_);
+    const auto request = PaperPlayRenderingRequest(handle);
+    mpv_render_frame_info frame{};
+    const auto read_frame_info = [&]() {
+      mpv_render_param info{MPV_RENDER_PARAM_NEXT_FRAME_INFO, &frame};
+      mpv_render_context_get_info(render_context_, info);
+    };
     // H/W
     if (surface_manager_ != nullptr) {
       surface_manager_->Draw([&]() {
+        read_frame_info();
         mpv_opengl_fbo fbo{
             0,
             surface_manager_->width(),
@@ -176,6 +187,7 @@ void VideoOutput::Render() {
     }
     // S/W
     if (pixel_buffer_ != nullptr) {
+      read_frame_info();
       int32_t size[]{
           static_cast<int32_t>(pixel_buffer_textures_.at(texture_id_)->width),
           static_cast<int32_t>(pixel_buffer_textures_.at(texture_id_)->height),
@@ -193,6 +205,14 @@ void VideoOutput::Render() {
     try {
       // Notify Flutter that a new frame is available.
       registrar_->texture_registrar()->MarkTextureFrameAvailable(texture_id_);
+      // Dimensions and decoder metadata can arrive before this point. Only a
+      // newly rendered video frame can reveal the surface, never a redraw of
+      // the last frame left in the shared texture by the previous file/track.
+      if ((frame.flags & MPV_RENDER_FRAME_INFO_PRESENT) != 0 &&
+          (frame.flags & (MPV_RENDER_FRAME_INFO_REDRAW |
+                          MPV_RENDER_FRAME_INFO_REPEAT)) == 0) {
+        PaperPlayCompleteVideoFrame(handle, request);
+      }
     } catch (...) {
       // Prevent any redundant exceptions if the texture is unregistered etc.
     }

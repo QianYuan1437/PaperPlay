@@ -8,9 +8,13 @@ import '../models/queue_order.dart';
 import '../models/video_loading.dart';
 import 'playback_diagnostics.dart';
 import 'playback_progress.dart';
+import 'video_frame_fence.dart';
 
 class PlaybackController extends ChangeNotifier {
-  PlaybackController() {
+  PlaybackController({
+    VideoControllerConfiguration videoConfiguration =
+        const VideoControllerConfiguration(),
+  }) {
     _diagnostics = PlaybackDiagnostics(
       probe: _decodeProbe,
       onError: (value) {
@@ -19,7 +23,9 @@ class PlaybackController extends ChangeNotifier {
         notifyListeners();
       },
     );
-    video = VideoController(player);
+    video = VideoController(player, configuration: videoConfiguration);
+    final native = player.platform;
+    if (native is NativePlayer) native.onLoadHooks.add(_armLoadedVideo);
     _subscriptions.add(
       player.stream.completed.listen((done) {
         if (done && !_opening && _loadedItem != null) {
@@ -65,6 +71,19 @@ class PlaybackController extends ChangeNotifier {
     configuration: const PlayerConfiguration(title: 'PaperPlay'),
   );
   late final VideoController video;
+  VideoFrameFence? _frames;
+  bool get videoReady => _frames?.ready ?? false;
+
+  Future<void> _armLoadedVideo() async {
+    // on_load runs after the outgoing file has stopped, before the new
+    // decoder starts. This prevents old queued frames satisfying a new fence.
+    if (!_closing && current?.isAudio == false) _frames?.begin();
+  }
+
+  void _frameChanged() {
+    if (!_closing) notifyListeners();
+  }
+
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   final List<MediaEntry> queue = [];
   final PlaybackProgress progress = PlaybackProgress();
@@ -92,8 +111,10 @@ class PlaybackController extends ChangeNotifier {
   int index = 0;
   PlayMode mode = PlayMode.repeatAll;
   bool audioOnly = false;
+  bool fastAudioSwitch = true;
   bool backgroundVideoSuppressed = false;
-  bool get videoDisabled => audioOnly || backgroundVideoSuppressed;
+  bool get videoDisabled =>
+      backgroundVideoSuppressed || (audioOnly && !fastAudioSwitch);
   bool _resumeAfterSuppression = false;
   bool _opening = false;
   bool _loaded = false;
@@ -124,7 +145,8 @@ class PlaybackController extends ChangeNotifier {
       }
     }
 
-    final needsVideo = !videoDisabled && current?.isAudio == false;
+    final needsVideo =
+        !audioOnly && !backgroundVideoSuppressed && current?.isAudio == false;
     final hasAudio = player.state.tracks.audio.any(
       (track) => track.id != 'auto' && track.id != 'no',
     );
@@ -184,6 +206,7 @@ class PlaybackController extends ChangeNotifier {
     _seekRevision++;
     _opening = true;
     _loaded = false;
+    _frames?.invalidate();
     _resumeAfterSuppression = false;
     _diagnostics.reset();
     notifyListeners();
@@ -197,6 +220,8 @@ class PlaybackController extends ChangeNotifier {
           // Probe with video available, while paused. Opening a silent video
           // with vid=no makes mpv report EOF and incorrectly skip the queue.
           if (!_loadingConfigured) await _configureLoading();
+          _frames ??= VideoFrameFence(await player.handle)
+            ..addListener(_frameChanged);
           // Stop first: re-enabling video on the outgoing audio-only file
           // would initialize its decoder just before throwing it away.
           if (player.state.track.video.id == 'no') {
@@ -209,7 +234,7 @@ class PlaybackController extends ChangeNotifier {
           );
           _loadedItem = item;
           _loaded = true;
-          if (videoDisabled) {
+          if (audioOnly || backgroundVideoSuppressed) {
             // open() returns before mpv publishes track metadata. Wait for the
             // first actual track list so play()/jump() finish in the correct
             // audio-playing or silent-paused state, rather than racing the UI.
@@ -254,7 +279,7 @@ class PlaybackController extends ChangeNotifier {
       await _open();
     } else {
       await player.playOrPause();
-      if (videoDisabled) await _applyVideoPolicy();
+      if (audioOnly || backgroundVideoSuppressed) await _applyVideoPolicy();
     }
     captureProgress();
     _changed();
@@ -297,6 +322,11 @@ class PlaybackController extends ChangeNotifier {
       final target = Duration(
         milliseconds: position.inMilliseconds.clamp(0, duration.inMilliseconds),
       );
+      // A hidden warm decoder may still be catching up to an audio-mode seek
+      // when the user reveals video. Do not expose the pre-seek texture.
+      if (audioOnly && !videoDisabled && current?.isAudio == false) {
+        _frames?.begin();
+      }
       await player.seek(target);
       progress.record(_loadedItem!.id, target, duration);
       onPersist?.call();
@@ -350,6 +380,12 @@ class PlaybackController extends ChangeNotifier {
     }
     _changed();
   });
+  Future<void> setFastAudioSwitch(bool value) => _serial(() async {
+    if (fastAudioSwitch == value) return;
+    fastAudioSwitch = value;
+    if (_loaded) await _applyVideoPolicy();
+    _changed();
+  });
   Future<void> setBackgroundVideoSuppressed(bool value) => _serial(() async {
     if (backgroundVideoSuppressed == value) return;
     backgroundVideoSuppressed = value;
@@ -362,7 +398,7 @@ class PlaybackController extends ChangeNotifier {
     final hasAudio = player.state.tracks.audio.any(
       (track) => track.id != 'auto' && track.id != 'no',
     );
-    if (videoDisabled && !hasAudio) {
+    if ((audioOnly || backgroundVideoSuppressed) && !hasAudio) {
       _resumeAfterSuppression |= playing;
       await player.pause();
       // Keep the silent file loaded and paused, with no continuous decoding.
@@ -371,6 +407,11 @@ class PlaybackController extends ChangeNotifier {
     }
     final currentlyDisabled = player.state.track.video.id == 'no';
     if (currentlyDisabled != videoDisabled) {
+      if (videoDisabled) {
+        _frames?.invalidate();
+      } else {
+        _frames?.begin();
+      }
       await player.setVideoTrack(
         videoDisabled ? VideoTrack.no() : VideoTrack.auto(),
       );
@@ -392,6 +433,7 @@ class PlaybackController extends ChangeNotifier {
   });
   Future<void> clear() => _serial(() async {
     captureProgress();
+    _frames?.invalidate();
     _loaded = false;
     _mediaGeneration++;
     _resumeAfterSuppression = false;
@@ -409,6 +451,7 @@ class PlaybackController extends ChangeNotifier {
     queue.removeAt(value);
     if (queue.isEmpty) {
       captureProgress();
+      _frames?.invalidate();
       _loaded = false;
       await player.stop();
       index = 0;
@@ -444,6 +487,9 @@ class PlaybackController extends ChangeNotifier {
       await subscription.cancel();
     }
     await _pending;
+    final native = player.platform;
+    if (native is NativePlayer) native.onLoadHooks.remove(_armLoadedVideo);
+    _frames?.dispose();
     await player.dispose();
     super.dispose();
   }

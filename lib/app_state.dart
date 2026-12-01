@@ -126,6 +126,7 @@ class AppState extends ChangeNotifier {
         data['playMode'] as String? ?? 'repeatAll',
       );
       playback.audioOnly = data['audioOnly'] as bool? ?? false;
+      playback.fastAudioSwitch = data['fastAudioSwitch'] as bool? ?? true;
       playback.loadingMode = data['videoLoading'] == 'disk'
           ? VideoLoading.disk
           : VideoLoading.memory;
@@ -178,6 +179,7 @@ class AppState extends ChangeNotifier {
     'queueIndex': playback.index,
     'playMode': playback.mode.name,
     'audioOnly': playback.audioOnly,
+    'fastAudioSwitch': playback.fastAudioSwitch,
     'videoLoading': playback.loadingMode.name,
     'videoCacheMiB': playback.videoCacheMiB,
     'volume': playback.player.state.volume,

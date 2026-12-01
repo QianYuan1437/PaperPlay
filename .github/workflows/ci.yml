@@ -39,6 +39,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Video switching placeholder regression
         run: flutter test integration_test/video_switch_surface_test.dart -d windows
+      - name: Fresh video frame pixel regression
+        run: flutter test integration_test/video_transition_test.dart -d windows
       - name: Restored video first-play regression
         run: flutter test integration_test/restore_playback_test.dart -d windows --dart-define="TEST_MEDIA=${{ github.workspace }}/test/fixtures/sample.mp4"
       - name: Audio to video surface regression
