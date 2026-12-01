@@ -19,7 +19,7 @@ Windows 上的 **Wallpaper Engine 视频订阅管理器与本地影音播放器*
 - **检查更新**：设置中手动检查 GitHub 最新正式 Release；点击侧栏版本号可直接跳转并检查，发现更新后打开发布页下载；匿名 API 限流时自动使用官方 Release 页面作为备用检查路径。
 - **统一图标**：浅黄色背景、透明外缘、双齿轮轮廓与放大播放符号。应用内、任务栏与托盘图标按播放引擎状态显示三角 / 暂停；桌面快捷方式使用静态品牌图标。
 
-## v1.0.15
+## v1.0.16
 
 修复前后切换视频时，视频区域短暂闪出启动封面或纯音频背景的问题：解码器重置期间不再依据空的视频尺寸判断为音频文件，切歌保留原视频显示组件。纯音频切回视频时仍等待视频尺寸就绪后淡出封面。
 
@@ -119,7 +119,7 @@ flutter test integration_test/interaction_test.dart -d windows --dart-define="TE
 flutter test integration_test/video_switch_surface_test.dart -d windows
 flutter test integration_test/large_resume_test.dart -d windows
 flutter build windows --release
-./tool/package.ps1 -Version 1.0.15
+./tool/package.ps1 -Version 1.0.16
 ```
 
 只保留 `windows/` 平台；Pages 是独立静态介绍站，不是 Flutter Web。测试视频由 FFmpeg 的 `testsrc2` 与 `sine` 合成，不包含用户订阅内容。

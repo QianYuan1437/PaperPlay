@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -67,16 +68,17 @@ void main() {
           await tester.pumpAndSettle();
           final native = playback.player.platform as NativePlayer;
           await native.setProperty('ao', 'null');
-          Future<void> waitFor(bool Function() ready) async {
+          Future<void> waitFor(FutureOr<bool> Function() ready) async {
             final clock = Stopwatch()..start();
-            while (!ready() && clock.elapsed < const Duration(seconds: 10)) {
+            while (!await ready() &&
+                clock.elapsed < const Duration(seconds: 10)) {
               await tester.runAsync(
                 () => Future<void>.delayed(const Duration(milliseconds: 15)),
               );
               await tester.pump();
             }
             expect(
-              ready(),
+              await ready(),
               isTrue,
               reason: 'Native playback did not become ready in 10 seconds',
             );
@@ -225,7 +227,15 @@ void main() {
               final clock = Stopwatch()..start();
               await playback.setAudioOnly(true);
               await playback.setAudioOnly(false);
-              await waitFor(() => playback.player.state.videoParams.w != null);
+              // Track changes and mpv's output initialization are asynchronous.
+              // Cached dimensions alone can still describe the previous output.
+              await waitFor(
+                () async =>
+                    (playback.player.state.videoParams.w ?? 0) > 0 &&
+                    (await native.getProperty(
+                      'video-out-params/pixelformat',
+                    )).isNotEmpty,
+              );
               expect(
                 (playback.player.state.position - before).abs(),
                 lessThan(const Duration(milliseconds: 700)),
