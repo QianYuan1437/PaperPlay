@@ -148,6 +148,8 @@ void main() {
         expect(playback.playing, isTrue);
         await playback.setBackgroundVideoSuppressed(false);
         expect(playback.audioOnly, isTrue);
+        expect(playback.player.state.track.video.id, 'no');
+        await playback.setAudioOnly(false);
         expect(playback.player.state.track.video.id, isNot('no'));
       }
     });

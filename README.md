@@ -19,6 +19,12 @@ Windows 上的 **Wallpaper Engine 视频订阅管理器与本地影音播放器*
 - **检查更新**：设置中手动检查 GitHub 最新正式 Release；点击侧栏版本号可直接跳转并检查，发现更新后打开发布页下载；匿名 API 限流时自动使用官方 Release 页面作为备用检查路径。
 - **统一图标**：浅黄色背景、透明外缘、双齿轮轮廓与放大播放符号。应用内、任务栏与托盘图标按播放引擎状态显示三角 / 暂停；桌面快捷方式使用静态品牌图标。
 
+## v1.0.18
+
+修复纯音频播放时从托盘或任务栏恢复窗口造成音频和进度条停顿：后台已经停止的视频解码器保持关闭，显示窗口只恢复界面，明确切换到视频模式才重新开启解码。普通视频模式仍在恢复窗口时自动恢复画面；前台快速切换、节省资源、暂停状态和后台优化设置继续生效。
+
+新增真实托盘点击与任务栏恢复回归，检查播放时钟连续性、暂停保持、重复恢复事件和后续视频播放。使用 4K 长关键帧间隔媒体复现并验证修复。
+
 ## v1.0.17
 
 切换视频或从纯音频恢复时，等待第一帧真正渲染完成再显示画面；同分辨率复用纹理也不会残留旧视频。原生帧同步只读取轻量状态，不复制视频图像、不增加整文件缓存。取消恢复画面时额外的封面淡出等待。
@@ -128,7 +134,7 @@ flutter test integration_test/video_switch_surface_test.dart -d windows
 flutter test integration_test/video_transition_test.dart -d windows
 flutter test integration_test/large_resume_test.dart -d windows
 flutter build windows --release
-./tool/package.ps1 -Version 1.0.17
+./tool/package.ps1 -Version 1.0.18
 ```
 
 只保留 `windows/` 平台；Pages 是独立静态介绍站，不是 Flutter Web。测试视频由 FFmpeg 的 `testsrc2` 与 `sine` 合成，不包含用户订阅内容。

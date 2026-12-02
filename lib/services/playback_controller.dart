@@ -113,8 +113,12 @@ class PlaybackController extends ChangeNotifier {
   bool audioOnly = false;
   bool fastAudioSwitch = true;
   bool backgroundVideoSuppressed = false;
+  // Restoring controls is not a request to restart a cold video decoder.
+  // Keep it off until video is explicitly requested (or another file opens).
+  bool _deferAudioVideo = false;
   bool get videoDisabled =>
-      backgroundVideoSuppressed || (audioOnly && !fastAudioSwitch);
+      backgroundVideoSuppressed ||
+      (audioOnly && (!fastAudioSwitch || _deferAudioVideo));
   bool _resumeAfterSuppression = false;
   bool _opening = false;
   bool _loaded = false;
@@ -202,6 +206,7 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> _open() async {
     captureProgress();
+    _deferAudioVideo = false;
     _mediaGeneration++;
     _seekRevision++;
     _opening = true;
@@ -374,6 +379,7 @@ class PlaybackController extends ChangeNotifier {
   Future<void> setAudioOnly(bool value) => _serial(() async {
     if (audioOnly == value) return;
     audioOnly = value;
+    _deferAudioVideo = value && backgroundVideoSuppressed;
     notifyListeners();
     if (_loaded) {
       await _applyVideoPolicy();
@@ -383,11 +389,13 @@ class PlaybackController extends ChangeNotifier {
   Future<void> setFastAudioSwitch(bool value) => _serial(() async {
     if (fastAudioSwitch == value) return;
     fastAudioSwitch = value;
+    if (value && !backgroundVideoSuppressed) _deferAudioVideo = false;
     if (_loaded) await _applyVideoPolicy();
     _changed();
   });
   Future<void> setBackgroundVideoSuppressed(bool value) => _serial(() async {
     if (backgroundVideoSuppressed == value) return;
+    if (!value && audioOnly) _deferAudioVideo = true;
     backgroundVideoSuppressed = value;
     if (_loaded) {
       await _applyVideoPolicy();

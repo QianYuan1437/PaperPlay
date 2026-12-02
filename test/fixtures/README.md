@@ -14,3 +14,9 @@ uses `concat=n=2:v=1:a=0`, with 440 Hz audio. The blue clip uses 660 Hz audio.
 `video_transition_test.dart` samples real Flutter texture pixels. It checks
 same-size replacement, resized replacement, and audio restoration both playing
 and paused, while keeping the same Video state mounted.
+
+`tray-audio.mp4` is a 30-second 1280×720 navy color clip with 440 Hz audio,
+generated with FFmpeg `color` and `sine`, libx264 `-preset veryfast -crf 28
+-g 900 -keyint_min 900 -sc_threshold 0`, and AAC at 64 kbps. It exercises the
+actual tray show callback, playback clock continuity, pause preservation,
+taskbar restore, and explicit video recovery without wrapping at end-of-file.
