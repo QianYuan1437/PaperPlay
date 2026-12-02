@@ -208,11 +208,13 @@ void VideoOutput::Render() {
       // Dimensions and decoder metadata can arrive before this point. Only a
       // newly rendered video frame can reveal the surface, never a redraw of
       // the last frame left in the shared texture by the previous file/track.
-      if ((frame.flags & MPV_RENDER_FRAME_INFO_PRESENT) != 0 &&
+      const bool fresh = (frame.flags & MPV_RENDER_FRAME_INFO_PRESENT) != 0 &&
           (frame.flags & (MPV_RENDER_FRAME_INFO_REDRAW |
-                          MPV_RENDER_FRAME_INFO_REPEAT)) == 0) {
-        PaperPlayCompleteVideoFrame(handle, request);
-      }
+                          MPV_RENDER_FRAME_INFO_REPEAT)) == 0;
+      // A confirmed fresh frame may be redrawn into a resized texture while
+      // paused. Update its texture identity without accepting old-generation
+      // redraws as the first frame of a new request.
+      PaperPlayCompleteVideoFrame(handle, request, texture_id_, fresh);
     } catch (...) {
       // Prevent any redundant exceptions if the texture is unregistered etc.
     }

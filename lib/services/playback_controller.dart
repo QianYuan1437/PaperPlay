@@ -225,8 +225,10 @@ class PlaybackController extends ChangeNotifier {
           // Probe with video available, while paused. Opening a silent video
           // with vid=no makes mpv report EOF and incorrectly skip the queue.
           if (!_loadingConfigured) await _configureLoading();
-          _frames ??= VideoFrameFence(await player.handle)
-            ..addListener(_frameChanged);
+          _frames ??= VideoFrameFence(
+            await player.handle,
+            video.notifier.value!.id,
+          )..addListener(_frameChanged);
           // Stop first: re-enabling video on the outgoing audio-only file
           // would initialize its decoder just before throwing it away.
           if (player.state.track.video.id == 'no') {

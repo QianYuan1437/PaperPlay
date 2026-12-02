@@ -22,6 +22,15 @@ track change. `Render` captures the request before drawing, then acknowledges
 it after drawing and notifying Flutter. Only `MPV_RENDER_FRAME_INFO_PRESENT`
 without `REDRAW`/`REPEAT` qualifies. Old in-flight frames cannot acknowledge a
 new request. The OpenGL frame-info query runs inside the active EGL context.
+The acknowledgment includes the texture ID used for that frame. Dart also passes
+the ID currently bound by the Video widget: an asynchronously delivered resize
+must not expose the previous texture just because the new one finished drawing.
+When a confirmed fresh frame is redrawn into a resized texture while paused,
+its acknowledgment follows that texture; redraws cannot satisfy a new request.
+Dart rechecks the fence when the bound texture changes, even after an earlier
+frame became ready.
+`integration_test/texture_binding_test.dart` delays binding a real resized texture
+and verifies that the transition cover remains until the IDs match.
 
 The two exported fence functions only access a mutex-protected map. They do
 not call libmpv, wait for rendering, or copy pixels. Dart polls during a transition

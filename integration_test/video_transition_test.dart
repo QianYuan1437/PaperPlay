@@ -94,10 +94,32 @@ void main() {
         reason: 'Capture must include the real video texture',
       );
       final surface = tester.state(find.byType(Video));
+      if (scenario == 'resized') {
+        await playback.player.pause();
+        await tester.pumpAndSettle();
+        await playback.setBackgroundVideoSuppressed(true);
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('video-transition-cover')),
+          findsOneWidget,
+          reason: 'The first invalidated frame must already be covered',
+        );
+        expect(red(await pixel()), isFalse);
+        await playback.setBackgroundVideoSuppressed(false);
+        await playback.player.play();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 300)),
+        );
+        await tester.pumpAndSettle();
+      }
       final stale = <String>[];
       final firstFrames = <int>[];
       if (paused) await playback.player.pause();
-      for (var round = 0; round < 8; round++) {
+      for (
+        var round = 0;
+        round < const int.fromEnvironment('TRANSITION_ROUNDS', defaultValue: 8);
+        round++
+      ) {
         if (audioTransition) {
           await playback.setAudioOnly(true);
           await playback.seek(const Duration(seconds: 5));
@@ -115,7 +137,9 @@ void main() {
           final c = await pixel();
           final old = audioTransition || round.isEven ? red(c) : blue(c);
           if (old) {
-            stale.add('$round/${watch.elapsedMilliseconds}ms/$c');
+            stale.add(
+              '$round/$frame/${watch.elapsedMilliseconds}ms/$c/ready=${playback.videoReady}',
+            );
           }
           final fresh = audioTransition || round.isEven ? blue(c) : red(c);
           if (!reached && fresh) firstFrames.add(watch.elapsedMilliseconds);

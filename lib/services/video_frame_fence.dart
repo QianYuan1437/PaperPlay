@@ -8,7 +8,9 @@ import 'package:path/path.dart' as p;
 /// Polls only during a transition. Native calls read a small in-memory fence;
 /// they never query libmpv synchronously or copy video pixels onto the UI isolate.
 class VideoFrameFence extends ChangeNotifier {
-  VideoFrameFence(this.handle);
+  VideoFrameFence(this.handle, this.boundTexture) {
+    boundTexture.addListener(_bindingChanged);
+  }
 
   static final _library = DynamicLibrary.open(
     p.join(
@@ -21,15 +23,23 @@ class VideoFrameFence extends ChangeNotifier {
         'PaperPlayRequestVideoFrame',
       );
   static final _isReady = _library
-      .lookupFunction<Int32 Function(Int64, Int64), int Function(int, int)>(
-        'PaperPlayVideoFrameReady',
-      );
+      .lookupFunction<
+        Int32 Function(Int64, Int64, Int64),
+        int Function(int, int, int)
+      >('PaperPlayVideoFrameReady');
 
   final int handle;
+  final ValueListenable<int?> boundTexture;
   Timer? _poll;
+  int? _activeRequest;
   bool ready = false;
 
   void invalidate() {
+    _activeRequest = null;
+    _resetReady();
+  }
+
+  void _resetReady() {
     _poll?.cancel();
     _poll = null;
     if (ready) {
@@ -40,10 +50,19 @@ class VideoFrameFence extends ChangeNotifier {
 
   void begin() {
     invalidate();
-    final request = _request(handle);
+    _activeRequest = _request(handle);
+    _bindingChanged();
+  }
+
+  void _bindingChanged() {
+    final request = _activeRequest;
+    if (request == null) return;
+    _resetReady();
     final watch = Stopwatch()..start();
     _poll = Timer.periodic(const Duration(milliseconds: 16), (timer) {
-      if (_isReady(handle, request) != 0) {
+      // Resize notifications and native rendering travel independently. A new
+      // frame cannot uncover the old texture still bound by Flutter.
+      if (_isReady(handle, request, boundTexture.value ?? 0) != 0) {
         timer.cancel();
         _poll = null;
         ready = true;
@@ -58,6 +77,7 @@ class VideoFrameFence extends ChangeNotifier {
 
   @override
   void dispose() {
+    boundTexture.removeListener(_bindingChanged);
     _poll?.cancel();
     super.dispose();
   }
