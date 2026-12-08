@@ -18,8 +18,10 @@ detects the early-ID map lookup race; it is compiled out of release builds.
 
 PaperPlay also adds a first-frame fence (`frame_state.cc`). The `on_load` hook
 arms it after the old file stops; re-enabling a video track arms it before the
-track change. `Render` captures the request before drawing, then acknowledges
-it after drawing and notifying Flutter. Only `MPV_RENDER_FRAME_INFO_PRESENT`
+track change. `Render` captures the request before drawing, stages the rendered generation,
+and notifies Flutter. The texture callback acknowledges it only after Flutter
+has consumed that texture (including the D3D surface copy). Rendering alone
+cannot uncover the old surface while Flutter is still copying the new one. Only `MPV_RENDER_FRAME_INFO_PRESENT`
 without `REDRAW`/`REPEAT` qualifies. Old in-flight frames cannot acknowledge a
 new request. The OpenGL frame-info query runs inside the active EGL context.
 The acknowledgment includes the texture ID used for that frame. Dart also passes

@@ -203,8 +203,6 @@ void VideoOutput::Render() {
       mpv_render_context_render(render_context_, params);
     }
     try {
-      // Notify Flutter that a new frame is available.
-      registrar_->texture_registrar()->MarkTextureFrameAvailable(texture_id_);
       // Dimensions and decoder metadata can arrive before this point. Only a
       // newly rendered video frame can reveal the surface, never a redraw of
       // the last frame left in the shared texture by the previous file/track.
@@ -215,6 +213,7 @@ void VideoOutput::Render() {
       // paused. Update its texture identity without accepting old-generation
       // redraws as the first frame of a new request.
       PaperPlayCompleteVideoFrame(handle, request, texture_id_, fresh);
+      registrar_->texture_registrar()->MarkTextureFrameAvailable(texture_id_);
     } catch (...) {
       // Prevent any redundant exceptions if the texture is unregistered etc.
     }
@@ -341,6 +340,8 @@ void VideoOutput::Resize(int64_t required_width, int64_t required_height) {
               std::lock_guard<std::mutex> lock(textures_mutex_);
               if (texture_id_) {
                 surface_manager_->Read();
+                PaperPlayPresentVideoFrame(
+                    reinterpret_cast<int64_t>(handle_), texture_id_);
                 return textures_.at(texture_id_).get();
               } else {
                 return (FlutterDesktopGpuSurfaceDescriptor*)nullptr;
@@ -387,6 +388,8 @@ void VideoOutput::Resize(int64_t required_width, int64_t required_height) {
         flutter::PixelBufferTexture([&](auto, auto) {
           std::lock_guard<std::mutex> lock(textures_mutex_);
           if (texture_id_) {
+            PaperPlayPresentVideoFrame(
+                    reinterpret_cast<int64_t>(handle_), texture_id_);
             return pixel_buffer_textures_.at(texture_id_).get();
           } else {
             return (FlutterDesktopPixelBuffer*)nullptr;

@@ -10,6 +10,8 @@ int64_t PaperPlayRenderingRequest(int64_t handle);
 void PaperPlayCompleteVideoFrame(int64_t handle, int64_t request,
                                 int64_t texture, bool fresh);
 
+void PaperPlayPresentVideoFrame(int64_t handle, int64_t texture);
+
 extern "C" {
 __declspec(dllexport) int64_t PaperPlayRequestVideoFrame(int64_t handle);
 __declspec(dllexport) int32_t PaperPlayVideoFrameReady(int64_t handle,

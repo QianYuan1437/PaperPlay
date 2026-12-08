@@ -34,7 +34,14 @@ jobs:
       - name: Native video pixel regression
         run: xvfb-run -a dbus-run-session -- flutter test integration_test/video_transition_test.dart -d linux --dart-define=SOFTWARE_RENDERING=true
       - name: Native tray and foreground audio continuity
-        run: xvfb-run -a dbus-run-session -- bash -c 'openbox >/tmp/paperplay-openbox.log 2>&1 & flutter test integration_test/tray_audio_resume_test.dart -d linux'
+        run: |
+          mkdir -p artifacts
+          xvfb-run -a dbus-run-session -- bash -c 'openbox >artifacts/openbox.log 2>&1 & timeout 180s flutter test integration_test/tray_audio_resume_test.dart -d linux -v >artifacts/linux-tray.log 2>&1; result=$?; tail -n 100 artifacts/linux-tray.log; exit $result'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-native-diagnostics
+          path: artifacts/*.log
       - run: flutter build linux --release
       - name: Package and validate deb
         run: |

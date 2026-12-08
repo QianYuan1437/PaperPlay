@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-/// The Windows renderer acknowledges the first fresh frame, not just its size.
+/// The native renderer acknowledges the first fresh frame, not just its size.
 /// Polls only during a transition. Native calls read a small in-memory fence;
 /// they never query libmpv synchronously or copy video pixels onto the UI isolate.
 class VideoFrameFence extends ChangeNotifier {
