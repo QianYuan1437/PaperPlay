@@ -75,6 +75,26 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  g_autoptr(FlMethodChannel) channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "paperplay/metrics", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(channel,
+      [](FlMethodChannel*, FlMethodCall* call, gpointer data) {
+        GtkWindow* window = GTK_WINDOW(data);
+        if (g_strcmp0(fl_method_call_get_name(call), "keepDisplayAwake") == 0) {
+          GtkApplication* app = gtk_window_get_application(window);
+          guint cookie = GPOINTER_TO_UINT(g_object_get_data(G_OBJECT(window), "inhibit-cookie"));
+          const gboolean enabled = fl_value_get_bool(fl_method_call_get_args(call));
+          if (enabled && !cookie) cookie = gtk_application_inhibit(app, window,
+              GTK_APPLICATION_INHIBIT_IDLE, "Video playback");
+          if (!enabled && cookie) { gtk_application_uninhibit(app, cookie); cookie = 0; }
+          g_object_set_data(G_OBJECT(window), "inhibit-cookie", GUINT_TO_POINTER(cookie));
+          fl_method_call_respond_success(call, nullptr, nullptr);
+        } else {
+          fl_method_call_respond_not_implemented(call, nullptr);
+        }
+      }, window, nullptr);
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
