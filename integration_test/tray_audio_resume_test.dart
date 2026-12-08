@@ -69,6 +69,13 @@ void main() {
 
     await playback.play([entry], asAudio: true);
     await wait(const Duration(milliseconds: 600));
+    final foregroundPosition = playback.player.state.position;
+    await wait(const Duration(milliseconds: 1200));
+    expect(
+      (playback.player.state.position - foregroundPosition).inMilliseconds,
+      greaterThan(800),
+      reason: 'Foreground audio mode must keep its clock running too',
+    );
     final lags = <int>[];
     final tracks = <String>[];
     for (var round = 0; round < 3; round++) {
