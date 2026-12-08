@@ -296,16 +296,18 @@ VideoOutput* video_output_new(FlTextureRegistrar* texture_registrar,
                       const auto request = PaperPlayRenderingRequest((int64_t)self->handle);
                       mpv_render_frame_info frame{};
                       mpv_render_context_get_info(self->render_context, {MPV_RENDER_PARAM_NEXT_FRAME_INFO, &frame});
-                      if (g_getenv("PAPERPLAY_FRAME_TRACE") && request > 0 &&
-                          !PaperPlayVideoFrameReady((int64_t)self->handle, request, (int64_t)self->texture_sw)) {
-                        g_printerr("[DEBUG-frame21] request=%ld flags=%lu target=%ld\n", request, frame.flags, frame.target_time);
+                      // get_info and render acquire separate mpv locks. An
+                      // unconditional render after empty info can consume a
+                      // newly arriving frame without acknowledging it. Paused
+                      // video has no later frame to release the cover.
+                      if (frame.flags & MPV_RENDER_FRAME_INFO_PRESENT) {
+                        mpv_render_context_render(self->render_context, params);
+                        PaperPlayCompleteVideoFrame((int64_t)self->handle, request, (int64_t)self->texture_sw,
+                          !(frame.flags & (MPV_RENDER_FRAME_INFO_REDRAW | MPV_RENDER_FRAME_INFO_REPEAT)));
+                        fl_texture_registrar_mark_texture_frame_available(
+                            self->texture_registrar,
+                            FL_TEXTURE(self->texture_sw));
                       }
-                      mpv_render_context_render(self->render_context, params);
-                      PaperPlayCompleteVideoFrame((int64_t)self->handle, request, (int64_t)self->texture_sw,
-                        (frame.flags & MPV_RENDER_FRAME_INFO_PRESENT) && !(frame.flags & (MPV_RENDER_FRAME_INFO_REDRAW | MPV_RENDER_FRAME_INFO_REPEAT)));
-                      fl_texture_registrar_mark_texture_frame_available(
-                          self->texture_registrar,
-                          FL_TEXTURE(self->texture_sw));
                     }
                     g_mutex_unlock(&self->mutex);
                     return FALSE;

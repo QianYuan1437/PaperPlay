@@ -58,7 +58,7 @@ jobs:
       - name: Native video pixel regression
         run: |
           set +e
-          PAPERPLAY_FRAME_TRACE=1 xvfb-run -a dbus-run-session -- flutter test integration_test/video_transition_test.dart -d linux --dart-define=SOFTWARE_RENDERING=true -v >artifacts/linux-video.log 2>&1
+          xvfb-run -a dbus-run-session -- flutter test integration_test/video_transition_test.dart -d linux --dart-define=SOFTWARE_RENDERING=true -v >artifacts/linux-video.log 2>&1
           result=$?
           tail -n 150 artifacts/linux-video.log
           exit $result

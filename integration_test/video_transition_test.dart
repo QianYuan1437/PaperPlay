@@ -117,7 +117,7 @@ void main() {
       final rounds = const int.fromEnvironment('TRANSITION_ROUNDS') > 0
           ? const int.fromEnvironment('TRANSITION_ROUNDS')
           : Platform.isLinux && scenario == 'audio-paused'
-          ? 40
+          ? 120
           : 8;
       if (paused) await playback.player.pause();
       for (var round = 0; round < rounds; round++) {
