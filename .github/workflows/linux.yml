@@ -56,7 +56,17 @@ jobs:
       - name: Native audio switching
         run: xvfb-run -a dbus-run-session -- flutter test integration_test/audio_switch_test.dart -d linux
       - name: Native video pixel regression
-        run: xvfb-run -a dbus-run-session -- flutter test integration_test/video_transition_test.dart -d linux --dart-define=SOFTWARE_RENDERING=true
+        run: |
+          set +e
+          PAPERPLAY_FRAME_TRACE=1 xvfb-run -a dbus-run-session -- flutter test integration_test/video_transition_test.dart -d linux --dart-define=SOFTWARE_RENDERING=true -v >artifacts/linux-video.log 2>&1
+          result=$?
+          tail -n 150 artifacts/linux-video.log
+          exit $result
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: linux-video-diagnostics
+          path: artifacts/linux-video.log
       - name: Native bookmark and cold restart regression
         run: |
           xvfb-run -a dbus-run-session -- flutter test integration_test/progress_resume_test.dart -d linux
