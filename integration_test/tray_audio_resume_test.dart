@@ -11,41 +11,28 @@ import 'package:paperplay/services/desktop_service.dart';
 import 'package:paperplay/services/library_store.dart';
 import 'package:paperplay/services/playback_controller.dart';
 
-void traceStage(String message) {
-  if (Platform.isLinux) {
-    File(
-      '/tmp/paperplay-tray-stages.log',
-    ).writeAsStringSync('$message\n', mode: FileMode.append);
-  }
-}
-
 void main() {
-  traceStage('[DEBUG-linux-tray] main');
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   if (Platform.isLinux) {
+    // Let real GTK events schedule frames while the desktop is visible.
     binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
   }
   testWidgets('restoring the tray window preserves uninterrupted audio', (
     tester,
   ) async {
-    traceStage('[DEBUG-linux-tray] test body');
     MediaKit.ensureInitialized();
     await windowManager.ensureInitialized();
-    traceStage('[DEBUG-linux-tray] window ready');
     final directory = await Directory.systemTemp.createTemp('paperplay-tray-');
-    traceStage('[DEBUG-linux-tray] temp ready');
     final playback = PlaybackController();
     final app = AppState(
       LibraryStore(File('${directory.path}/library.json')),
       playback,
     );
     await app.initialize();
-    traceStage('[DEBUG-linux-tray] app ready');
     app.autoScan = false;
     app.performanceEnabled = false;
     final desktop = DesktopService(app);
     await desktop.initialize();
-    traceStage('[DEBUG-linux-tray] desktop ready');
     addTearDown(() async {
       await desktop.show();
       await tester.pumpWidget(const SizedBox.shrink());
@@ -58,7 +45,6 @@ void main() {
     });
     await tester.pumpWidget(PaperPlayApp(app: app, desktop: desktop));
     await tester.pumpAndSettle();
-    traceStage('[DEBUG-linux-tray] widget ready');
     await desktop.show();
     await (playback.player.platform as NativePlayer).setProperty('ao', 'null');
     final file = File(
@@ -91,7 +77,6 @@ void main() {
       await tester.tap(find.text('播放队列').first);
       await tester.pumpAndSettle();
     }
-    traceStage('[DEBUG-linux-tray] start playback');
     await playback.play([entry], asAudio: true);
     await wait(const Duration(milliseconds: 600));
     final foregroundPosition = playback.player.state.position;

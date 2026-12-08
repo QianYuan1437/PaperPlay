@@ -32,9 +32,9 @@ jobs:
       - name: Native tray and foreground audio continuity
         run: |
           mkdir -p artifacts
-          xvfb-run -a dbus-run-session -- bash -c 'openbox >artifacts/openbox.log 2>&1 & timeout 180s flutter test integration_test/tray_audio_resume_test.dart -d linux -v --dart-define=PLAYBACK_TRACE=true >artifacts/linux-tray.log 2>&1; result=$?; cp /tmp/paperplay-tray-stages.log artifacts/tray-stages.log 2>/dev/null || true; cp /tmp/paperplay-playback.log artifacts/playback-stages.log 2>/dev/null || true; tail -n 100 artifacts/linux-tray.log; exit $result'
+          xvfb-run -a dbus-run-session -- bash -c 'openbox >artifacts/openbox.log 2>&1 & timeout 180s flutter test integration_test/tray_audio_resume_test.dart -d linux -v >artifacts/linux-tray.log 2>&1; result=$?; tail -n 100 artifacts/linux-tray.log; exit $result'
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
           name: linux-native-diagnostics
           path: artifacts/*.log

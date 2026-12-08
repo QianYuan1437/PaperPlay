@@ -11,14 +11,6 @@ import 'playback_progress.dart';
 import 'video_frame_fence.dart';
 
 class PlaybackController extends ChangeNotifier {
-  void _trace(String stage) {
-    if (Platform.isLinux && const bool.fromEnvironment('PLAYBACK_TRACE')) {
-      File(
-        '/tmp/paperplay-playback.log',
-      ).writeAsStringSync('$stage\n', mode: FileMode.append);
-    }
-  }
-
   PlaybackController({
     VideoControllerConfiguration videoConfiguration =
         const VideoControllerConfiguration(),
@@ -213,7 +205,6 @@ class PlaybackController extends ChangeNotifier {
       });
 
   Future<void> _open() async {
-    _trace('open: begin');
     captureProgress();
     _deferAudioVideo = false;
     _mediaGeneration++;
@@ -234,7 +225,6 @@ class PlaybackController extends ChangeNotifier {
           // Probe with video available, while paused. Opening a silent video
           // with vid=no makes mpv report EOF and incorrectly skip the queue.
           if (!_loadingConfigured) await _configureLoading();
-          _trace('open: configured');
           _frames ??= VideoFrameFence(
             await player.handle,
             video.notifier.value!.id,
@@ -245,12 +235,10 @@ class PlaybackController extends ChangeNotifier {
             await player.stop();
             await player.setVideoTrack(VideoTrack.auto());
           }
-          _trace('open: native open');
           await player.open(
             Media(item.path, start: progress.start(item.id)),
             play: false,
           );
-          _trace('open: native returned');
           _loadedItem = item;
           _loaded = true;
           if (audioOnly || backgroundVideoSuppressed) {
@@ -276,9 +264,7 @@ class PlaybackController extends ChangeNotifier {
               }
             }
             _resumeAfterSuppression = true;
-            _trace('open: apply policy');
             await _applyVideoPolicy();
-            _trace('open: policy returned');
           } else {
             await player.play();
           }
@@ -321,7 +307,6 @@ class PlaybackController extends ChangeNotifier {
         loadingMode,
         videoCacheMiB,
       ).entries) {
-        _trace('property: ${entry.key}');
         await native.setProperty(entry.key, entry.value);
       }
     }
