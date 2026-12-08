@@ -174,7 +174,7 @@ raf=requestAnimationFrame(tick);
 // Download anchors retain a usable release-page fallback without API access.
 fetch('https://api.github.com/repos/QianYuan1437/PaperPlay/releases/latest',{signal:AbortSignal.timeout(5000)}).then(response=>{if(!response.ok)throw Error('unavailable');return response.json();}).then(release=>{
   if(typeof release.tag_name==='string')$('#version').textContent=release.tag_name;
-  for(const [selector,suffix] of [['#download','-windows-x64-setup.exe'],['#portable','-windows-x64.zip']]){const asset=release.assets?.find(item=>item.name.endsWith(suffix));if(asset?.browser_download_url?.startsWith('https://github.com/QianYuan1437/PaperPlay/releases/download/'))$(selector).href=asset.browser_download_url;}
+  for(const [selector,suffix] of [['#download','-windows-x64-setup.exe'],['#portable','-windows-x64.zip'],['#ubuntu','-ubuntu-24.04-amd64.deb']]){const asset=release.assets?.find(item=>item.name.endsWith(suffix));if(asset?.browser_download_url?.startsWith('https://github.com/QianYuan1437/PaperPlay/releases/download/'))$(selector).href=asset.browser_download_url;}
 }).catch(()=>{});
 navigate();
 

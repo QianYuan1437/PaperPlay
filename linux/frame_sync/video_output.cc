@@ -297,7 +297,7 @@ VideoOutput* video_output_new(FlTextureRegistrar* texture_registrar,
                       mpv_render_frame_info frame{};
                       mpv_render_context_get_info(self->render_context, {MPV_RENDER_PARAM_NEXT_FRAME_INFO, &frame});
                       mpv_render_context_render(self->render_context, params);
-                      PaperPlayCompleteVideoFrame((int64_t)self->handle, request, fl_texture_get_id(FL_TEXTURE(self->texture_sw)),
+                      PaperPlayCompleteVideoFrame((int64_t)self->handle, request, (int64_t)self->texture_sw,
                         (frame.flags & MPV_RENDER_FRAME_INFO_PRESENT) && !(frame.flags & (MPV_RENDER_FRAME_INFO_REDRAW | MPV_RENDER_FRAME_INFO_REPEAT)));
                       fl_texture_registrar_mark_texture_frame_available(
                           self->texture_registrar,
