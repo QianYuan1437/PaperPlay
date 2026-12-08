@@ -13,7 +13,7 @@ Windows / Ubuntu 24.04 上的 **Wallpaper Engine 视频订阅管理器与本地�
 - **统一外观**：八种主题色、浅色/深色/跟随系统；卡片、菜单、下拉项与对话框统一圆角。
 - **预览隐私**：标题栏、设置和媒体列表中的「模糊预览」同步，覆盖所有封面与视频画面，控件保持清晰并持久保存；不会改变原始媒体文件。
 - **紧凑布局**：默认 1040×700，按屏幕工作区域和 DPI 自动收缩；等高概览卡片、双栏设置，窄窗口自动适配。
-- **性能面板**：CPU、GPU、工作集内存、进程 I/O 平滑曲线；启用性能统计后从应用启动开始持续采样，切换页面和收起窗口不中断，设置与性能页可同步开关，支持 1 / 2 / 5 秒间隔，最多保留 60 个采样点。GPU 使用 Windows PDH 计数器，只统计当前进程最繁忙的 GPU 引擎；后台线程采样，驱动不支持或读数不可用时显示「—」并保留曲线缺口。CPU 按整机逻辑处理器总算力归一化，I/O 是进程读写字节速率（不等同于磁盘占用率）。
+- **性能面板**：CPU、GPU、工作集内存、进程 I/O 平滑曲线；启用性能统计后从应用启动开始持续采样，切换页面和收起窗口不中断，设置与性能页可同步开关，支持 1 / 2 / 5 秒间隔，最多保留 60 个采样点。Windows GPU 使用 PDH 计数器，只统计当前进程最繁忙的 GPU 引擎；后台线程采样，驱动不支持或读数不可用时显示「—」并保留曲线缺口。CPU 按整机逻辑处理器总算力归一化，I/O 是进程读写字节速率（不等同于磁盘占用率）。
 - **后台优化**：默认最小化/收起后停止视频解码、音频继续，恢复窗口时恢复视频；主动选择的纯音频模式保持不变。可配置闲置封面缓存释放与 32 / 64 / 128 MB 缓存上限（不包含仍在显示的图像与播放器内存）。
 - **窗口材质**：纯色、透明、亚克力、云母，背景不透明度与减少动效；性能页与设置共用配置。亚克力需要 Windows 10 1803+，云母需要 Windows 11，旧系统自动回退纯色。系统透明效果/节能策略可能影响材质呈现。
 - **检查更新**：设置中手动检查 GitHub 最新正式 Release；点击侧栏版本号可直接跳转并检查，发现更新后打开发布页下载；匿名 API 限流时自动使用官方 Release 页面作为备用检查路径。
@@ -136,7 +136,7 @@ flutter test integration_test/video_switch_surface_test.dart -d windows
 flutter test integration_test/video_transition_test.dart -d windows
 flutter test integration_test/large_resume_test.dart -d windows
 flutter build windows --release
-./tool/package.ps1 -Version 1.0.21
+./tool/package.ps1 -Version 1.1.0
 ```
 
 保留 `windows/` 与 `linux/` 桌面平台；Pages 是独立静态介绍站，不是 Flutter Web。测试视频由 FFmpeg 的 `testsrc2` 与 `sine` 合成，不包含用户订阅内容。
@@ -174,8 +174,14 @@ PaperPlay 与 Valve / Wallpaper Engine 无隶属关系，不分发用户媒体�
 
 ## Ubuntu 24.04 amd64
 
-使用 `sudo apt install ./PaperPlay-1.0.21-ubuntu-24.04-amd64.deb` 安装。tar.gz 用户需安装 libmpv2、libgtk-3-0t64、libayatana-appindicator3-1、libkeybinder-3.0-0、xdg-desktop-portal 及桌面对应的 portal 后端。支持原生 Steam、Flatpak、Snap 本地订阅目录与手动添加目录。
+使用 `sudo apt install ./PaperPlay-1.1.0-ubuntu-24.04-amd64.deb` 安装。tar.gz 用户需安装 libvulkan1、libmpv2、libgtk-3-0t64、libayatana-appindicator3-1、libkeybinder-3.0-0、xdg-desktop-portal 及桌面对应的 portal 后端。支持原生 Steam、Flatpak、Snap 本地订阅目录与手动添加目录。
 
-Linux 支持纯色及透明窗口，含统一标题栏、八方向缩放和列表边缘透明渐变。GNOME / Wayland 的桌面背景模糊需要 [Blur my Shell](https://extensions.gnome.org/extension/3193/blur-my-shell/)：安装与当前 GNOME 版本匹配的扩展，在扩展的 Applications 中启用应用模糊，并把 PaperPlay（`io.github.qianyuan1437.paperplay`）加入名单；应用内选择「亚克力（桌面扩展）」并调整背景不透明度。未配置扩展时只提供透明，不会假装已启用桌面模糊。性能统计提供 CPU、内存和 I/O，GPU 暂显示「—」。GNOME 托盘需要 Ubuntu AppIndicators 扩展。X11 路径由 CI 验证，Wayland 仍需实机验证。
+Linux 支持纯色及透明窗口，含统一标题栏、八方向缩放和列表边缘透明渐变。GNOME / Wayland 的桌面背景模糊需要 [Blur my Shell](https://extensions.gnome.org/extension/3193/blur-my-shell/)：安装与当前 GNOME 版本匹配的扩展，在扩展的 Applications 中启用应用模糊，并把 PaperPlay（`io.github.qianyuan1437.paperplay`）加入名单；应用内选择「亚克力（桌面扩展）」并调整背景不透明度。未配置扩展时只提供透明，不会假装已启用桌面模糊。GPU 优先读取 Intel/AMD DRM 进程计数，NVIDIA 使用 NVML；驱动仅提供整卡数据时卡片标注「整卡」，不伪装为进程占用。GNOME 托盘需要 Ubuntu AppIndicators 扩展。X11 路径由 CI 验证，Wayland 仍需实机验证。
 
 Ubuntu 工作流支持 main、PR 和手动触发；正式 Release 同时包含 Windows 和 Ubuntu 的安装包、压缩包及校验文件。
+
+### 1.1.0 显卡与纯音频节能
+
+设置与性能页提供 GPU 策略：Windows 使用系统的自动、集显优先、独显优先；Linux 提供自动、Intel 核显、AMD 核显与独显优先，使用 Vulkan 确认集成/独立类型并选择 PCI 设备，需要对应 Vulkan 驱动。策略保存后重启应用生效，未检测到目标显卡时不会保存无效选择。自动模式尊重系统及桌面启动器的选择。
+
+模糊预览将 GIF/WebP 等封面固定为首帧并缓存模糊后的图片，避免循环闪动与重复滤镜计算。默认开启「纯音频节能（8 秒）」：短时间切换保留视频解码，持续纯音频 8 秒后仅保留音频；后台停止视频解码仍优先执行。停止解码后切回视频需要重新准备首帧，速度取决于格式与关键帧距离；对切换速度要求最高时可关闭此选项并保留「快速切换」。不重开音频，也不整段加载大文件。

@@ -75,6 +75,7 @@ Future<void> launchPaperPlay() async {
     PlaybackController(),
   );
   await app.initialize();
+  await app.gpu.initialize();
   final desktop = DesktopService(app);
   await desktop.initialize();
   runApp(PaperPlayApp(app: app, desktop: desktop));

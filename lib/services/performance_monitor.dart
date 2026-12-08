@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'linux_gpu_monitor.dart';
 
 class ProcessCounters {
   const ProcessCounters(
@@ -13,6 +14,7 @@ class ProcessCounters {
     this.privateBytes,
     this.ioBytes, {
     this.gpu,
+    this.gpuDeviceWide = false,
   });
   factory ProcessCounters.fromMap(Map<dynamic, dynamic> data) =>
       ProcessCounters(
@@ -26,6 +28,7 @@ class ProcessCounters {
       );
   final double seconds;
   final double? gpu;
+  final bool gpuDeviceWide;
   final int cpuTicks, processors, workingSet, privateBytes, ioBytes;
 }
 
@@ -36,6 +39,7 @@ class ResourceSample {
     this.privateMiB,
     this.ioMiB, {
     this.gpu,
+    this.gpuDeviceWide = false,
   });
   factory ResourceSample.between(ProcessCounters before, ProcessCounters now) {
     final elapsed = now.seconds - before.seconds;
@@ -54,10 +58,12 @@ class ResourceSample {
           ? 0
           : math.max(0, now.ioBytes - before.ioBytes) / elapsed / 1048576,
       gpu: now.gpu?.isFinite == true ? now.gpu!.clamp(0, 100) : null,
+      gpuDeviceWide: now.gpuDeviceWide,
     );
   }
   final double cpu, memoryMiB, privateMiB, ioMiB;
   final double? gpu;
+  final bool gpuDeviceWide;
 }
 
 /// A session-wide sampler controlled by the persisted statistics setting.
@@ -66,6 +72,7 @@ class PerformanceMonitor extends ChangeNotifier {
   PerformanceMonitor({Future<ProcessCounters> Function()? read}) : _read = read;
   static const channel = MethodChannel('paperplay/metrics');
   static final _clock = Stopwatch()..start();
+  static final _gpu = LinuxGpuMonitor();
   static final _linuxTicks = Process.run('getconf', [
     'CLK_TCK',
   ]).then((result) => int.parse('${result.stdout}'.trim()));
@@ -84,6 +91,10 @@ class PerformanceMonitor extends ChangeNotifier {
       final anon = RegExp(r'RssAnon:\s+(\d+)').firstMatch(status);
       final privateBytes = anon == null ? 0 : int.parse(anon[1]!) * 1024;
       final cpu = int.parse(fields[11]) + int.parse(fields[12]);
+      final gpu = await _gpu.sample(
+        _clock.elapsedMicroseconds / 1e6,
+        reset: reset,
+      );
       return ProcessCounters(
         _clock.elapsedMicroseconds / 1e6,
         (cpu * 1e7 / await _linuxTicks).round(),
@@ -91,6 +102,8 @@ class PerformanceMonitor extends ChangeNotifier {
         ProcessInfo.currentRss,
         privateBytes,
         bytes,
+        gpu: gpu.value,
+        gpuDeviceWide: gpu.deviceWide,
       );
     }
     return ProcessCounters.fromMap(

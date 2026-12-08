@@ -20,6 +20,14 @@ class _Player implements Player {
 
 class _Playback extends ChangeNotifier implements PlaybackController {
   @override
+  bool audioIdleOptimization = true;
+  @override
+  Future<void> setAudioIdleOptimization(bool value) async {
+    audioIdleOptimization = value;
+    notifyListeners();
+  }
+
+  @override
   bool fastAudioSwitch = true;
   @override
   final PlaybackProgress progress = PlaybackProgress();

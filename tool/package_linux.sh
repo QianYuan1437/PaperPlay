@@ -43,7 +43,7 @@ Section: video
 Priority: optional
 Architecture: amd64
 Maintainer: PaperPlay <noreply@github.com>
-Depends: libgtk-3-0t64, libmpv2, libayatana-appindicator3-1, libkeybinder-3.0-0, libstdc++6, libgl1, xdg-utils, xdg-desktop-portal
+Depends: libgtk-3-0t64, libmpv2, libayatana-appindicator3-1, libkeybinder-3.0-0, libstdc++6, libgl1, libvulkan1, xdg-utils, xdg-desktop-portal
 Recommends: fonts-noto-cjk, xdg-desktop-portal-gtk
 Description: Wallpaper Engine video library and local media player
  Ubuntu 24.04 desktop application with video, audio and playlist support.

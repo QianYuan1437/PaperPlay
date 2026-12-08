@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../models/media_entry.dart';
+import 'static_preview.dart';
 
 class SectionCard extends StatelessWidget {
   const SectionCard({
@@ -205,7 +206,7 @@ class MediaArt extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: ImageFiltered(
-        enabled: PreviewPrivacy.of(context),
+        enabled: PreviewPrivacy.of(context) && entry?.preview == null,
         imageFilter: ui.ImageFilter.blur(
           sigmaX: 18,
           sigmaY: 18,
@@ -213,12 +214,19 @@ class MediaArt extends StatelessWidget {
         ),
         child: entry?.preview == null
             ? fallback
-            : Image.file(
-                File(entry!.preview!),
+            : Image(
+                image: PreviewPrivacy.of(context)
+                    ? StaticPreview(
+                        entry!.preview!,
+                        ((width ?? 320) *
+                                MediaQuery.devicePixelRatioOf(context))
+                            .round()
+                            .clamp(64, 640),
+                      )
+                    : ResizeImage(FileImage(File(entry!.preview!)), width: 640),
                 width: width,
                 height: height,
                 fit: BoxFit.cover,
-                cacheWidth: 640,
                 frameBuilder: (context, child, frame, synchronous) {
                   if (synchronous || MediaQuery.disableAnimationsOf(context)) {
                     return child;

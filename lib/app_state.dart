@@ -11,6 +11,7 @@ import 'services/library_store.dart';
 import 'services/update_service.dart';
 import 'services/playback_controller.dart';
 import 'services/performance_monitor.dart';
+import 'services/gpu_preferences.dart';
 import 'services/steam_scanner.dart';
 import 'ui/theme.dart';
 
@@ -26,6 +27,7 @@ class AppState extends ChangeNotifier {
   }
   final UpdateService updates;
   final PerformanceMonitor performance;
+  final gpu = GpuPreferences();
   bool performanceEnabled = true;
   bool _initialized = false;
   final LibraryStore store;
@@ -127,6 +129,8 @@ class AppState extends ChangeNotifier {
       );
       playback.audioOnly = data['audioOnly'] as bool? ?? false;
       playback.fastAudioSwitch = data['fastAudioSwitch'] as bool? ?? true;
+      playback.audioIdleOptimization =
+          data['audioIdleOptimization'] as bool? ?? true;
       playback.loadingMode = data['videoLoading'] == 'disk'
           ? VideoLoading.disk
           : VideoLoading.memory;
@@ -179,6 +183,7 @@ class AppState extends ChangeNotifier {
     'playMode': playback.mode.name,
     'audioOnly': playback.audioOnly,
     'fastAudioSwitch': playback.fastAudioSwitch,
+    'audioIdleOptimization': playback.audioIdleOptimization,
     'videoLoading': playback.loadingMode.name,
     'videoCacheMiB': playback.videoCacheMiB,
     'volume': playback.player.state.volume,
@@ -232,6 +237,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    gpu.dispose();
     performance.dispose();
     windowVisible.dispose();
     super.dispose();

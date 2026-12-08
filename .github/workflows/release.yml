@@ -7,7 +7,7 @@ on:
       version:
         description: 'Release version (X.Y.Z); creates a new immutable version tag'
         required: true
-        default: '1.0.21'
+        default: '1.1.0'
 permissions:
   contents: write
 concurrency:
@@ -80,6 +80,8 @@ jobs:
         run: flutter test integration_test/texture_binding_test.dart -d windows
       - name: Restored video first-play regression
         run: flutter test integration_test/restore_playback_test.dart -d windows --dart-define="TEST_MEDIA=${{ github.workspace }}/test/fixtures/sample.mp4"
+      - name: Audio idle GPU optimization
+        run: flutter test integration_test/audio_idle_test.dart -d windows
       - name: Audio to video surface regression
         run: flutter test integration_test/audio_switch_test.dart -d windows --dart-define="TEST_MEDIA=${{ github.workspace }}/test/fixtures/sample.mp4"
       - name: Tray audio clock continuity regression

@@ -11,6 +11,14 @@ import 'package:paperplay/services/playback_progress.dart';
 
 class _Playback extends ChangeNotifier implements PlaybackController {
   @override
+  bool audioIdleOptimization = true;
+  @override
+  Future<void> setAudioIdleOptimization(bool value) async {
+    audioIdleOptimization = value;
+    notifyListeners();
+  }
+
+  @override
   final PlaybackProgress progress = PlaybackProgress();
   @override
   void setRememberProgress(bool value) => progress.setEnabled(value);

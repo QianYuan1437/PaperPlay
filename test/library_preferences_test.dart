@@ -11,6 +11,7 @@ import 'package:paperplay/services/playback_controller.dart';
 import 'package:paperplay/services/playback_progress.dart';
 import 'package:paperplay/ui/library_page.dart';
 import 'package:paperplay/ui/widgets.dart';
+import 'package:paperplay/ui/static_preview.dart';
 import 'package:paperplay/ui/theme.dart';
 import 'package:paperplay/ui/settings_page.dart';
 import 'package:paperplay/services/update_service.dart';
@@ -23,6 +24,14 @@ class _Player implements Player {
 }
 
 class _Playback extends ChangeNotifier implements PlaybackController {
+  @override
+  bool audioIdleOptimization = true;
+  @override
+  Future<void> setAudioIdleOptimization(bool value) async {
+    audioIdleOptimization = value;
+    notifyListeners();
+  }
+
   @override
   bool fastAudioSwitch = true;
   List<MediaEntry>? played;
@@ -170,7 +179,18 @@ void main() {
       expect(
         tester
             .widgetList<ImageFiltered>(find.byType(ImageFiltered))
-            .every((filter) => filter.enabled),
+            .every(
+              (filter) =>
+                  filter.enabled ||
+                  tester
+                      .widgetList<Image>(
+                        find.descendant(
+                          of: find.byWidget(filter),
+                          matching: find.byType(Image),
+                        ),
+                      )
+                      .every((image) => image.image is StaticPreview),
+            ),
         isTrue,
       );
       final grid = tester.widget<GridView>(find.byType(GridView));

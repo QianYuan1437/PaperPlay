@@ -46,7 +46,9 @@ class PerformancePage extends StatelessWidget {
                       ),
                       _MetricCard(
                         width: width,
-                        title: 'GPU',
+                        title: latest?.gpuDeviceWide == true
+                            ? 'GPU · 整卡'
+                            : 'GPU',
                         icon: Icons.developer_board_rounded,
                         value: latest?.gpu == null
                             ? '—'

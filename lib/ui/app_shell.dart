@@ -242,6 +242,12 @@ class _AppShellState extends State<AppShell> {
                           padding: const EdgeInsets.only(bottom: 16),
                           child: OutlinedButton(
                             key: const ValueKey('sidebar-version'),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(72, 32),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
                             onPressed: () {
                               setState(() {
                                 index = 5;
@@ -250,7 +256,9 @@ class _AppShellState extends State<AppShell> {
                               app.updates.check();
                             },
                             child: const Text(
-                              'v$appVersion',
+                              appVersion,
+                              maxLines: 1,
+                              softWrap: false,
                               style: TextStyle(fontSize: 11),
                             ),
                           ),

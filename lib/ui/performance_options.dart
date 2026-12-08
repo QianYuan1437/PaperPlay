@@ -13,9 +13,34 @@ class PerformanceOptions extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     children: [
       ListenableBuilder(
+        listenable: app.gpu,
+        builder: (context, _) => Column(
+          children: [
+            ListTile(
+              title: const Text('GPU 策略'),
+              trailing: RoundedSelect(
+                value: app.gpu.requested,
+                options: app.gpu.options,
+                onSelected: app.gpu.select,
+              ),
+            ),
+            if (app.gpu.error != null || app.gpu.needsRestart)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(app.gpu.error ?? '重启软件后生效'),
+              ),
+          ],
+        ),
+      ),
+      ListenableBuilder(
         listenable: app.playback,
         builder: (context, _) => Column(
           children: [
+            SwitchListTile(
+              title: const Text('纯音频节能（8 秒）'),
+              value: app.playback.audioIdleOptimization,
+              onChanged: app.playback.setAudioIdleOptimization,
+            ),
             ListTile(
               title: const Text('音频模式'),
               trailing: RoundedSelect(

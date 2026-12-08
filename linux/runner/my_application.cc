@@ -1,4 +1,5 @@
 #include "my_application.h"
+#include "gpu_support.h"
 
 #include <flutter_linux/flutter_linux.h>
 #ifdef GDK_WINDOWING_X11
@@ -91,6 +92,10 @@ static void my_application_activate(GApplication* application) {
           fl_view_set_background_color(view, &color);
           gtk_widget_queue_draw(GTK_WIDGET(window));
           fl_method_call_respond_success(call, nullptr, nullptr);
+        } else if (g_strcmp0(fl_method_call_get_name(call), "gpuPolicy") == 0) {
+          paperplay_gpu::Policy(call);
+        } else if (g_strcmp0(fl_method_call_get_name(call), "gpuSample") == 0) {
+          paperplay_gpu::Sample(call);
         } else {
           fl_method_call_respond_not_implemented(call, nullptr);
         }

@@ -12,6 +12,7 @@ import 'video_frame_fence.dart';
 
 class PlaybackController extends ChangeNotifier {
   PlaybackController({
+    this.audioWarmDuration = const Duration(seconds: 8),
     VideoControllerConfiguration videoConfiguration =
         const VideoControllerConfiguration(),
   }) {
@@ -117,13 +118,44 @@ class PlaybackController extends ChangeNotifier {
   PlayMode mode = PlayMode.repeatAll;
   bool audioOnly = false;
   bool fastAudioSwitch = true;
+  final Duration audioWarmDuration;
+  bool audioIdleOptimization = true;
+  bool _audioIdleExpired = false;
+  Timer? _audioIdleTimer;
+  void _syncAudioIdle() {
+    if (!audioOnly || !audioIdleOptimization || !fastAudioSwitch) {
+      _audioIdleTimer?.cancel();
+      _audioIdleTimer = null;
+      _audioIdleExpired = false;
+      return;
+    }
+    if (_audioIdleExpired || _audioIdleTimer != null) return;
+    _audioIdleTimer = Timer(audioWarmDuration, () {
+      _audioIdleTimer = null;
+      unawaited(
+        _serial(() async {
+          if (!audioOnly || !audioIdleOptimization || !fastAudioSwitch) return;
+          _audioIdleExpired = true;
+          if (_loaded) await _applyVideoPolicy();
+        }),
+      );
+    });
+  }
+
+  Future<void> setAudioIdleOptimization(bool value) => _serial(() async {
+    audioIdleOptimization = value;
+    _syncAudioIdle();
+    if (_loaded) await _applyVideoPolicy();
+    _changed();
+  });
   bool backgroundVideoSuppressed = false;
   // Restoring controls is not a request to restart a cold video decoder.
   // Keep it off until video is explicitly requested (or another file opens).
   bool _deferAudioVideo = false;
   bool get videoDisabled =>
       backgroundVideoSuppressed ||
-      (audioOnly && (!fastAudioSwitch || _deferAudioVideo));
+      (audioOnly &&
+          (!fastAudioSwitch || _deferAudioVideo || _audioIdleExpired));
   bool _resumeAfterSuppression = false;
   bool _opening = false;
   bool _loaded = false;
@@ -210,6 +242,7 @@ class PlaybackController extends ChangeNotifier {
       });
 
   Future<void> _open() async {
+    _syncAudioIdle();
     captureProgress();
     _deferAudioVideo = false;
     _mediaGeneration++;
@@ -386,6 +419,7 @@ class PlaybackController extends ChangeNotifier {
   Future<void> setAudioOnly(bool value) => _serial(() async {
     if (audioOnly == value) return;
     audioOnly = value;
+    _syncAudioIdle();
     _deferAudioVideo = value && backgroundVideoSuppressed;
     notifyListeners();
     if (_loaded) {
@@ -396,6 +430,7 @@ class PlaybackController extends ChangeNotifier {
   Future<void> setFastAudioSwitch(bool value) => _serial(() async {
     if (fastAudioSwitch == value) return;
     fastAudioSwitch = value;
+    _syncAudioIdle();
     if (value && !backgroundVideoSuppressed) _deferAudioVideo = false;
     if (_loaded) await _applyVideoPolicy();
     _changed();
@@ -511,6 +546,7 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> _shutdownOnce() async {
     _closing = true;
+    _audioIdleTimer?.cancel();
     _diagnostics.dispose();
     onPersist = null;
     for (final subscription in _subscriptions) {

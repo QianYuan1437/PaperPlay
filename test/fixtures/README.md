@@ -20,3 +20,5 @@ generated with FFmpeg `color` and `sine`, libx264 `-preset veryfast -crf 28
 -g 900 -keyint_min 900 -sc_threshold 0`, and AAC at 64 kbps. It exercises the
 actual tray show callback, playback clock continuity, pause preservation,
 taskbar restore, and explicit video recovery without wrapping at end-of-file.
+
+`animated-preview.gif` is a generated 64×64 red/blue looping GIF (three seconds per loop), used to detect recurring blurred-artwork flashes.

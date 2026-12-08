@@ -6,6 +6,7 @@
 
 #include "flutter/generated_plugin_registrant.h"
 #include "shell_identity.h"
+#include "gpu_policy.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -35,6 +36,20 @@ bool FlutterWindow::OnCreate() {
       flutter_controller_->engine()->messenger(), "paperplay/metrics",
       &flutter::StandardMethodCodec::GetInstance());
   metrics_channel_->SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() == "gpuPolicy") {
+      static const auto active = paperplay_gpu::Choice(paperplay_gpu::Read());
+      const auto* requested = call.arguments() ? std::get_if<std::string>(call.arguments()) : nullptr;
+      if (requested && !paperplay_gpu::Write(*requested)) {
+        result->Error("write_failed", "Could not save Windows GPU preference");
+        return;
+      }
+      using V = flutter::EncodableValue;
+      result->Success(V(flutter::EncodableMap{
+        {V("requested"), V(paperplay_gpu::Choice(paperplay_gpu::Read()))},
+        {V("active"), V(active)},
+      }));
+      return;
+    }
     if (call.method_name() == "keepDisplayAwake") {
       const auto* enabled = call.arguments() ? std::get_if<bool>(call.arguments()) : nullptr;
       if (!enabled) {
