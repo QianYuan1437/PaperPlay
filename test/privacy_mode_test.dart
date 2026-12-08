@@ -110,11 +110,15 @@ void main() {
     ]);
     var desktop = DesktopService(app);
     await desktop.initialize();
-    expect(tips.last, contains('私密视频'));
+    if (Platform.isWindows) {
+      expect(tips.last, contains('私密视频'));
+    }
     app.privacyMode = true;
     app.changed();
     await tester.pump();
-    expect(tips.last, 'PaperPlay · 已暂停');
+    if (Platform.isWindows) {
+      expect(tips.last, 'PaperPlay · 已暂停');
+    }
     tips.clear();
     desktop.onWindowMinimize();
     playback.index = 1;
@@ -122,9 +126,12 @@ void main() {
     playback.playing = true;
     playback.update();
     await desktop.syncPlaybackIndicator();
-    expect(tips.last, 'PaperPlay · 正在播放');
+    if (Platform.isWindows) {
+      expect(tips.last, 'PaperPlay · 正在播放');
+    }
     expect(tips.every((tip) => !tip.contains('私密')), isTrue);
     expect(captions, everyElement('PaperPlay'));
+    if (Platform.isLinux) expect(tips, isEmpty);
     await app.save();
     await desktop.dispose();
     app.dispose();
@@ -142,7 +149,9 @@ void main() {
     app.privacyMode = false;
     app.changed();
     await tester.pump();
-    expect(tips.last, contains('私密音频'));
+    if (Platform.isWindows) {
+      expect(tips.last, contains('私密音频'));
+    }
     // An older queued update must not restore a title after opting in.
     playback.index = 0;
     playback.update();
@@ -150,7 +159,9 @@ void main() {
     app.changed();
     tips.clear();
     await desktop.syncPlaybackIndicator();
-    expect(tips.last, 'PaperPlay · 已暂停');
+    if (Platform.isWindows) {
+      expect(tips.last, 'PaperPlay · 已暂停');
+    }
     expect(tips.every((tip) => !tip.contains('私密')), isTrue);
     await desktop.dispose();
     app.dispose();

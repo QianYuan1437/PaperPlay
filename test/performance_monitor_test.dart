@@ -1,43 +1,58 @@
+import 'dart:io';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperplay/services/performance_monitor.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('native GPU baseline resets only on a new sampling session', () async {
-    final resets = <bool>[];
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(PerformanceMonitor.channel, (
-      call,
-    ) async {
-      resets.add(call.arguments as bool);
-      return {
-        'seconds': resets.length,
-        'cpuTicks': 0,
-        'processors': 4,
-        'workingSet': 100,
-        'privateBytes': 100,
-        'ioBytes': 0,
-        'gpu': 12.5,
-      };
-    });
-    final monitor = PerformanceMonitor();
-    addTearDown(() {
-      monitor.dispose();
-      messenger.setMockMethodCallHandler(PerformanceMonitor.channel, null);
-    });
-    monitor.configure(active: true, interval: 5);
-    await Future<void>.delayed(Duration.zero);
-    await monitor.sample();
-    expect(monitor.samples.single.gpu, 12.5);
-    monitor.configure(active: false, interval: 5);
-    await monitor.sample();
-    monitor.configure(active: true, interval: 5);
-    await Future<void>.delayed(Duration.zero);
-    await monitor.sample();
-    expect(resets, [true, false, true, false]);
-  });
+  test('Linux reads monotonic real process counters', () async {
+    final before = await PerformanceMonitor.readNative();
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    final after = await PerformanceMonitor.readNative();
+    expect(after.seconds, greaterThan(before.seconds));
+    expect(after.cpuTicks, greaterThanOrEqualTo(before.cpuTicks));
+    expect(after.workingSet, greaterThan(0));
+    expect(after.privateBytes, greaterThan(0));
+    expect(after.gpu, isNull);
+  }, skip: !Platform.isLinux);
+  test(
+    'native GPU baseline resets only on a new sampling session',
+    () async {
+      final resets = <bool>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(PerformanceMonitor.channel, (
+        call,
+      ) async {
+        resets.add(call.arguments as bool);
+        return {
+          'seconds': resets.length,
+          'cpuTicks': 0,
+          'processors': 4,
+          'workingSet': 100,
+          'privateBytes': 100,
+          'ioBytes': 0,
+          'gpu': 12.5,
+        };
+      });
+      final monitor = PerformanceMonitor();
+      addTearDown(() {
+        monitor.dispose();
+        messenger.setMockMethodCallHandler(PerformanceMonitor.channel, null);
+      });
+      monitor.configure(active: true, interval: 5);
+      await Future<void>.delayed(Duration.zero);
+      await monitor.sample();
+      expect(monitor.samples.single.gpu, 12.5);
+      monitor.configure(active: false, interval: 5);
+      await monitor.sample();
+      monitor.configure(active: true, interval: 5);
+      await Future<void>.delayed(Duration.zero);
+      await monitor.sample();
+      expect(resets, [true, false, true, false]);
+    },
+    skip: !Platform.isWindows,
+  );
   test(
     'GPU readings preserve unavailable samples and bound valid percentages',
     () {
