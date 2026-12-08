@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -92,7 +93,10 @@ class _PlayerViewState extends State<PlayerView> {
                 children: [
                   if (!item.isAudio)
                     Visibility(
-                      visible: !playback.audioOnly,
+                      // Linux GL renders in Flutter's texture callback. Offstage would
+                      // stop that callback and can block mpv while opening a
+                      // warm audio-only video. The opaque audio card covers it.
+                      visible: !playback.audioOnly || Platform.isLinux,
                       maintainState: true,
                       child: Video(
                         controller: playback.video,
