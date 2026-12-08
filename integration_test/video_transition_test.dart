@@ -152,6 +152,20 @@ void main() {
           );
         }
         await operation;
+        final nativeState = <String, String>{};
+        if (!reached) {
+          final native = playback.player.platform as NativePlayer;
+          for (final property in [
+            'vid',
+            'pause',
+            'seeking',
+            'time-pos',
+            'video-out-params',
+            'eof-reached',
+          ]) {
+            nativeState[property] = await native.getProperty(property);
+          }
+        }
         expect(
           reached,
           isTrue,
@@ -161,7 +175,7 @@ void main() {
               'position=${playback.player.state.position} '
               'track=${playback.player.state.track.video.id} '
               'playing=${playback.playing} stale=$stale firstFrames=$firstFrames '
-              'diagnostic=${playback.frameDiagnostic}',
+              'diagnostic=${playback.frameDiagnostic} mpv=$nativeState',
         );
         expect(playback.videoReady, isTrue);
         expect(playback.playing, !paused);
