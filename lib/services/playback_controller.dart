@@ -73,6 +73,7 @@ class PlaybackController extends ChangeNotifier {
   late final VideoController video;
   VideoFrameFence? _frames;
   bool get videoReady => _frames?.ready ?? false;
+  String get frameDiagnostic => _frames?.diagnostic ?? '';
 
   Future<void> _armLoadedVideo() async {
     // on_load runs after the outgoing file has stopped, before the new
