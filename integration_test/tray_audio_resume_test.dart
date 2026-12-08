@@ -74,7 +74,9 @@ void main() {
     );
     Future<void> wait(Duration duration) async {
       await tester.runAsync(() => Future<void>.delayed(duration));
-      await tester.pump();
+      // Linux stops scheduling Flutter frames while GTK is hidden/iconified.
+      // Waiting for pump() there would deadlock the test before it can restore.
+      if (!Platform.isLinux || app.windowVisible.value) await tester.pump();
     }
 
     Future<void> until(bool Function() condition) async {
