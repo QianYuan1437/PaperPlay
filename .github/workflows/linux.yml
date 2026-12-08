@@ -10,7 +10,7 @@ permissions:
 jobs:
   linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       LIBGL_ALWAYS_SOFTWARE: '1'
       GDK_BACKEND: x11
@@ -67,6 +67,8 @@ jobs:
         with:
           name: linux-video-diagnostics
           path: artifacts/linux-video.log
+      - name: Native OpenGL video pixel regression
+        run: xvfb-run -a dbus-run-session -- flutter test integration_test/video_transition_test.dart -d linux --dart-define=TRANSITION_ROUNDS=16
       - name: Native bookmark and cold restart regression
         run: |
           xvfb-run -a dbus-run-session -- flutter test integration_test/progress_resume_test.dart -d linux
