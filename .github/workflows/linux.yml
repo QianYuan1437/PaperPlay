@@ -29,10 +29,6 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
-      - name: Native audio switching
-        run: xvfb-run -a dbus-run-session -- flutter test integration_test/audio_switch_test.dart -d linux
-      - name: Native video pixel regression
-        run: xvfb-run -a dbus-run-session -- flutter test integration_test/video_transition_test.dart -d linux --dart-define=SOFTWARE_RENDERING=true
       - name: Native tray and foreground audio continuity
         run: |
           mkdir -p artifacts
@@ -42,6 +38,10 @@ jobs:
         with:
           name: linux-native-diagnostics
           path: artifacts/*.log
+      - name: Native audio switching
+        run: xvfb-run -a dbus-run-session -- flutter test integration_test/audio_switch_test.dart -d linux
+      - name: Native video pixel regression
+        run: xvfb-run -a dbus-run-session -- flutter test integration_test/video_transition_test.dart -d linux --dart-define=SOFTWARE_RENDERING=true
       - name: Native bookmark and cold restart regression
         run: |
           xvfb-run -a dbus-run-session -- flutter test integration_test/progress_resume_test.dart -d linux

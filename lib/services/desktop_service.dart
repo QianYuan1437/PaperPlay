@@ -96,6 +96,11 @@ class DesktopService with WindowListener, TrayListener, WidgetsBindingObserver {
   void onWindowMinimize() => _setVisible(false);
   @override
   void onWindowRestore() => _setVisible(true);
+  @override
+  void onWindowFocus() {
+    // GTK activation can show a hidden existing instance directly.
+    if (Platform.isLinux) _setVisible(true);
+  }
 
   void _onPlaybackChanged() {
     _syncDisplaySleep();

@@ -12,23 +12,29 @@ import 'package:paperplay/services/library_store.dart';
 import 'package:paperplay/services/playback_controller.dart';
 
 void main() {
+  stderr.writeln('[DEBUG-linux-tray] main');
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('restoring the tray window preserves uninterrupted audio', (
     tester,
   ) async {
+    stderr.writeln('[DEBUG-linux-tray] test body');
     MediaKit.ensureInitialized();
     await windowManager.ensureInitialized();
+    stderr.writeln('[DEBUG-linux-tray] window ready');
     final directory = await Directory.systemTemp.createTemp('paperplay-tray-');
+    stderr.writeln('[DEBUG-linux-tray] temp ready');
     final playback = PlaybackController();
     final app = AppState(
       LibraryStore(File('${directory.path}/library.json')),
       playback,
     );
     await app.initialize();
+    stderr.writeln('[DEBUG-linux-tray] app ready');
     app.autoScan = false;
     app.performanceEnabled = false;
     final desktop = DesktopService(app);
     await desktop.initialize();
+    stderr.writeln('[DEBUG-linux-tray] desktop ready');
     addTearDown(() async {
       await desktop.show();
       await tester.pumpWidget(const SizedBox.shrink());
@@ -41,6 +47,7 @@ void main() {
     });
     await tester.pumpWidget(PaperPlayApp(app: app, desktop: desktop));
     await tester.pumpAndSettle();
+    stderr.writeln('[DEBUG-linux-tray] widget ready');
     await desktop.show();
     await (playback.player.platform as NativePlayer).setProperty('ao', 'null');
     final file = File(
@@ -67,6 +74,7 @@ void main() {
       expect(condition(), isTrue);
     }
 
+    stderr.writeln('[DEBUG-linux-tray] start playback');
     await playback.play([entry], asAudio: true);
     await wait(const Duration(milliseconds: 600));
     final foregroundPosition = playback.player.state.position;
