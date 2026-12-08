@@ -85,6 +85,10 @@ void main() {
       expect(condition(), isTrue);
     }
 
+    if (Platform.isLinux) {
+      await tester.tap(find.text('播放队列').first);
+      await tester.pumpAndSettle();
+    }
     traceStage('[DEBUG-linux-tray] start playback');
     await playback.play([entry], asAudio: true);
     await wait(const Duration(milliseconds: 600));
@@ -95,6 +99,10 @@ void main() {
       greaterThan(800),
       reason: 'Foreground audio mode must keep its clock running too',
     );
+    if (Platform.isLinux) {
+      await tester.tap(find.text('概览').first);
+      await tester.pumpAndSettle();
+    }
     final lags = <int>[];
     final tracks = <String>[];
     for (var round = 0; round < 3; round++) {
