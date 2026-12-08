@@ -252,14 +252,9 @@ gboolean texture_gl_populate_texture(FlTextureGL* texture,
     const auto request = PaperPlayRenderingRequest(handle);
     mpv_render_frame_info frame{};
     mpv_render_context_get_info(render_context, {MPV_RENDER_PARAM_NEXT_FRAME_INFO, &frame});
-    PaperPlayObserveVideoFrame(handle, request, frame.flags);
-    // Do not consume a frame arriving between an empty get_info and render:
-    // its freshness would never be acknowledged while playback is paused.
-    if (frame.flags & MPV_RENDER_FRAME_INFO_PRESENT) {
-      mpv_render_context_render(render_context, params);
-      PaperPlayCompleteVideoFrame(handle, request, (int64_t)self,
-        !(frame.flags & (MPV_RENDER_FRAME_INFO_REDRAW | MPV_RENDER_FRAME_INFO_REPEAT)));
-    }
+    mpv_render_context_render(render_context, params);
+    PaperPlayCompleteVideoFrame(handle, request, (int64_t)self,
+      (frame.flags & MPV_RENDER_FRAME_INFO_PRESENT) && !(frame.flags & (MPV_RENDER_FRAME_INFO_REDRAW | MPV_RENDER_FRAME_INFO_REPEAT)));
     
     // Unbind FBO
     glBindFramebuffer(GL_FRAMEBUFFER, 0);

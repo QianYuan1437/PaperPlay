@@ -36,14 +36,6 @@ class VideoFrameFence extends ChangeNotifier {
   Timer? _poll;
   int? _activeRequest;
   bool ready = false;
-  String get diagnostic {
-    if (!Platform.isLinux) return '';
-    final read = _library
-        .lookupFunction<Int64 Function(Int64, Int64), int Function(int, int)>(
-          'PaperPlayFrameDiagnostic',
-        );
-    return 'request=$_activeRequest bound=${boundTexture.value} native=${[for (var i = 0; i < 5; i++) read(handle, i)]}';
-  }
 
   void invalidate() {
     _activeRequest = null;

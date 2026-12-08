@@ -73,7 +73,6 @@ class PlaybackController extends ChangeNotifier {
   late final VideoController video;
   VideoFrameFence? _frames;
   bool get videoReady => _frames?.ready ?? false;
-  String get frameDiagnostic => _frames?.diagnostic ?? '';
 
   Future<void> _armLoadedVideo() async {
     // on_load runs after the outgoing file has stopped, before the new
@@ -431,6 +430,21 @@ class PlaybackController extends ChangeNotifier {
       await player.setVideoTrack(
         videoDisabled ? VideoTrack.no() : VideoTrack.auto(),
       );
+      if (Platform.isLinux &&
+          !videoDisabled &&
+          !playing &&
+          !_resumeAfterSuppression &&
+          player.platform is NativePlayer) {
+        // Ubuntu's mpv can select the track while paused without producing
+        // video output. Refresh the current frame without unpausing or using
+        // the asynchronously published Dart position. A pending seek keeps
+        // its target because this adds a zero relative offset.
+        await (player.platform as NativePlayer).command([
+          'seek',
+          '0',
+          'relative+exact',
+        ]);
+      }
     }
     if (_resumeAfterSuppression) {
       _resumeAfterSuppression = false;

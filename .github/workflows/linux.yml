@@ -29,7 +29,7 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
-      - name: Paused frame diagnostic
+      - name: Paused video track restoration stress
         run: xvfb-run -a dbus-run-session -- flutter test integration_test/video_transition_test.dart -d linux --dart-define=SOFTWARE_RENDERING=true --plain-name 'audio-paused never exposes pixels from the previous video'
       - name: Native tray and foreground audio continuity
         run: |
@@ -60,7 +60,7 @@ jobs:
       - name: Native video pixel regression
         run: |
           set +e
-          xvfb-run -a dbus-run-session -- flutter test integration_test/video_transition_test.dart -d linux --dart-define=SOFTWARE_RENDERING=true -v >artifacts/linux-video.log 2>&1
+          xvfb-run -a dbus-run-session -- flutter test integration_test/video_transition_test.dart -d linux --dart-define=SOFTWARE_RENDERING=true --dart-define=TRANSITION_ROUNDS=8 -v >artifacts/linux-video.log 2>&1
           result=$?
           tail -n 150 artifacts/linux-video.log
           exit $result

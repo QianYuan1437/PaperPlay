@@ -175,7 +175,7 @@ void main() {
               'position=${playback.player.state.position} '
               'track=${playback.player.state.track.video.id} '
               'playing=${playback.playing} stale=$stale firstFrames=$firstFrames '
-              'diagnostic=${playback.frameDiagnostic} mpv=$nativeState',
+              'mpv=$nativeState',
         );
         expect(playback.videoReady, isTrue);
         expect(playback.playing, !paused);
