@@ -8,7 +8,7 @@ PaperPlay application code is Copyright (c) 2026 QianYuan1437, MIT licensed (see
 
 ## Playback and desktop dependencies
 
-- [media_kit](https://github.com/media-kit/media-kit), media_kit_video and media_kit_libs_windows_video: Copyright © 2021 & onwards, Hitesh Kumar Saini; MIT for the Dart/Flutter wrapper. Native libraries have separate licenses.
+- [media_kit](https://github.com/media-kit/media-kit), media_kit_video and media_kit_libs_windows_video and media_kit_libs_linux: Copyright © 2021 & onwards, Hitesh Kumar Saini; MIT for the Dart/Flutter wrapper. Native libraries have separate licenses.
   PaperPlay backports the Windows texture synchronization portions of [PR #1468](https://github.com/media-kit/media-kit/pull/1468), contributed by freeKC under MIT, to media_kit_video 2.0.1. The modified sources, provenance and license are in `windows/third_party/media_kit_video/`.
 - [window_manager](https://github.com/leanflutter/window_manager) and [tray_manager](https://github.com/leanflutter/tray_manager): LeanFlutter contributors, MIT.
 - [file_picker](https://github.com/miguelpruivo/flutter_file_picker): MIT.
@@ -17,7 +17,14 @@ PaperPlay application code is Copyright (c) 2026 QianYuan1437, MIT licensed (see
 
 The packaging script includes the LICENSE files from all resolved packages under `licenses/`. Dependency versions are pinned by `pubspec.lock`; full plugin sources can be obtained from the package repository URLs and corresponding pub.dev version archives.
 
+The Linux fresh-frame synchronization patch is in `linux/frame_sync/`, based on
+media_kit_video 2.0.1 under MIT with its original source notices retained.
+
 ## Native media libraries
+
+Ubuntu packages link to the system `libmpv2` package rather than bundling a Windows
+or private mpv build. Ubuntu supplies its corresponding source packages and native
+license notices. Both packaging scripts preserve resolved Flutter package licenses.
 
 media_kit_libs_windows_video 1.0.11 downloads the unmodified `mpv-dev-x86_64-20230924-git-652a1dd.7z` distribution from [media-kit/libmpv-win32-video-build release 2023-09-24](https://github.com/media-kit/libmpv-win32-video-build/releases/tag/2023-09-24), and ANGLE v1.0.1 from [flutter-windows-ANGLE-OpenGL-ES](https://github.com/alexmercerind/flutter-windows-ANGLE-OpenGL-ES/releases/tag/v1.0.1).
 

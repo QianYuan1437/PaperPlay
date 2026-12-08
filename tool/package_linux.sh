@@ -12,6 +12,17 @@ mkdir -p "$stage/opt/paperplay" "$stage/usr/bin" "$stage/usr/share/applications"
 cp -a "$bundle/." "$stage/opt/paperplay/"
 cp LICENSE THIRD_PARTY_NOTICES.md README.md "$stage/opt/paperplay/"
 cp -a licenses "$stage/opt/paperplay/"
+python3 - "$stage/opt/paperplay/licenses" <<'PY'
+import json, shutil, sys
+from pathlib import Path
+from urllib.parse import urljoin, urlparse, unquote
+config = Path('.dart_tool/package_config.json').resolve()
+for package in json.loads(config.read_text())['packages']:
+    root = Path(unquote(urlparse(urljoin(config.as_uri(), package['rootUri'])).path))
+    license = root / 'LICENSE'
+    if license.is_file():
+        shutil.copyfile(license, Path(sys.argv[1]) / (package['name'] + '.txt'))
+PY
 ln -s /opt/paperplay/paperplay "$stage/usr/bin/paperplay"
 cp assets/logo.png "$stage/usr/share/icons/hicolor/256x256/apps/paperplay.png"
 cat > "$stage/usr/share/applications/io.github.qianyuan1437.paperplay.desktop" <<'EOF'

@@ -32,7 +32,7 @@ jobs:
       - name: Native tray and foreground audio continuity
         run: |
           mkdir -p artifacts
-          xvfb-run -a dbus-run-session -- bash -c 'openbox >artifacts/openbox.log 2>&1 & timeout 180s flutter test integration_test/tray_audio_resume_test.dart -d linux -v >artifacts/linux-tray.log 2>&1; result=$?; tail -n 100 artifacts/linux-tray.log; exit $result'
+          xvfb-run -a dbus-run-session -- bash -c 'openbox >artifacts/openbox.log 2>&1 & timeout 180s flutter test integration_test/tray_audio_resume_test.dart -d linux -v >artifacts/linux-tray.log 2>&1; result=$?; cp /tmp/paperplay-tray-stages.log artifacts/tray-stages.log 2>/dev/null || true; tail -n 100 artifacts/linux-tray.log; exit $result'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -56,7 +56,7 @@ jobs:
           desktop-file-validate /usr/share/applications/io.github.qianyuan1437.paperplay.desktop
           ldd /opt/paperplay/paperplay | tee /tmp/ldd.txt
           ! grep 'not found' /tmp/ldd.txt
-          xvfb-run -a dbus-run-session -- bash -c 'timeout 15s env XDG_CONFIG_HOME="$(mktemp -d)" XDG_DATA_HOME="$(mktemp -d)" /opt/paperplay/paperplay >/tmp/paperplay-start.log 2>&1; result=$?; cat /tmp/paperplay-start.log; test "$result" -eq 124'
+          xvfb-run -a dbus-run-session -- bash tool/smoke_linux.sh
       - uses: actions/upload-artifact@v4
         with:
           name: PaperPlay-ubuntu-24.04-amd64
