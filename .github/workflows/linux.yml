@@ -42,6 +42,7 @@ jobs:
           desktop-file-validate /usr/share/applications/io.github.qianyuan1437.paperplay.desktop
           ldd /opt/paperplay/paperplay | tee /tmp/ldd.txt
           ! grep 'not found' /tmp/ldd.txt
+          xvfb-run -a dbus-run-session -- bash -c 'timeout 15s env XDG_CONFIG_HOME="$(mktemp -d)" XDG_DATA_HOME="$(mktemp -d)" /opt/paperplay/paperplay >/tmp/paperplay-start.log 2>&1; result=$?; cat /tmp/paperplay-start.log; test "$result" -eq 124'
       - uses: actions/upload-artifact@v4
         with:
           name: PaperPlay-ubuntu-24.04-amd64
