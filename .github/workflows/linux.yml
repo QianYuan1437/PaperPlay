@@ -42,6 +42,11 @@ jobs:
         with:
           name: linux-native-diagnostics
           path: artifacts/*.log
+      - name: Native bookmark and cold restart regression
+        run: |
+          xvfb-run -a dbus-run-session -- flutter test integration_test/progress_resume_test.dart -d linux
+          xvfb-run -a dbus-run-session -- flutter test integration_test/large_resume_test.dart -d linux --dart-define=RESUME_PHASE=seed --dart-define="RESUME_STORE=$RUNNER_TEMP/paperplay-linux-resume"
+          xvfb-run -a dbus-run-session -- flutter test integration_test/large_resume_test.dart -d linux --dart-define=RESUME_PHASE=restore --dart-define="RESUME_STORE=$RUNNER_TEMP/paperplay-linux-resume"
       - run: flutter build linux --release
       - name: Package and validate deb
         run: |

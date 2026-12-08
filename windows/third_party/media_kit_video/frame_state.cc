@@ -64,5 +64,6 @@ int32_t PaperPlayVideoFrameReady(int64_t handle, int64_t request,
   const auto found = frames.find(handle);
   return request != 0 && texture != 0 && found != frames.end() &&
          found->second.request == request && found->second.completed == request &&
-         found->second.texture == texture;
+         found->second.texture == texture &&
+         found->second.rendered_texture == texture;
 }

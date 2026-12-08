@@ -2,7 +2,7 @@
 
 Windows / Ubuntu 24.04 上的 **Wallpaper Engine 视频订阅管理器与本地影音播放器**。基于 Flutter，界面沿用 [OpenSpeak](https://github.com/QianYuan1437/OpenSpeak) 的圆角卡片与主题系统。
 
-[下载 Windows 版](https://github.com/QianYuan1437/PaperPlay/releases/latest) · [官方网站](https://QianYuan1437.github.io/PaperPlay/) · [全部 Release](https://github.com/QianYuan1437/PaperPlay/releases)
+[下载 Windows / Ubuntu 版](https://github.com/QianYuan1437/PaperPlay/releases/latest) · [官方网站](https://QianYuan1437.github.io/PaperPlay/) · [全部 Release](https://github.com/QianYuan1437/PaperPlay/releases)
 
 ## 功能
 
@@ -136,16 +136,16 @@ flutter test integration_test/video_switch_surface_test.dart -d windows
 flutter test integration_test/video_transition_test.dart -d windows
 flutter test integration_test/large_resume_test.dart -d windows
 flutter build windows --release
-./tool/package.ps1 -Version 1.0.19
+./tool/package.ps1 -Version 1.0.20
 ```
 
-只保留 `windows/` 平台；Pages 是独立静态介绍站，不是 Flutter Web。测试视频由 FFmpeg 的 `testsrc2` 与 `sine` 合成，不包含用户订阅内容。
+保留 `windows/` 与 `linux/` 桌面平台；Pages 是独立静态介绍站，不是 Flutter Web。测试视频由 FFmpeg 的 `testsrc2` 与 `sine` 合成，不包含用户订阅内容。
 
 大文件续播测试默认使用短视频。可用 `tool/make_large_media_fixture.ps1` 生成约 500 MB / 1.5 GB 文件，再通过 `RESUME_A`、`RESUME_B` 的 `--dart-define` 指定路径；`RESUME_ROUNDS` 控制往返次数。指定相同的 `RESUME_STORE`，分别以 `RESUME_PHASE=seed` 和 `RESUME_PHASE=restore` 启动两次测试，即可校验跨进程恢复。测试使用独立媒体库，不修改个人配置。
 
-`Windows CI` 检查格式、静态分析、单元/组件测试、原生播放器/托盘集成测试并编译 Windows。`Windows Release` 可在 Actions 手动输入 `X.Y.Z` 触发，或推送 `vX.Y.Z` 标签；每次发布新版本，保留历史 Release，不覆盖既有发布。
+`Windows CI` 检查格式、静态分析、单元/组件测试、原生播放器/托盘集成测试并编译 Windows。`Windows and Ubuntu Release` 可在 Actions 手动输入 `X.Y.Z` 触发，或推送 `vX.Y.Z` 标签；每次发布新版本，保留历史 Release，不覆盖既有发布。
 
-Release 包含便携 ZIP、Inno Setup 安装包、SHA-256 校验、构建信息以及 GitHub 自动提供的源代码归档。ZIP 包含完整 Flutter Release 目录、原生播放库和许可证。仓库首次部署 Pages 时设置 **Settings → Pages → Source: GitHub Actions**。
+Release 包含 Windows 便携 ZIP、Inno Setup 安装包、Ubuntu DEB / tar.gz、SHA-256 校验、构建信息以及 GitHub 自动提供的源代码归档。ZIP 包含完整 Flutter Release 目录、原生播放库和许可证。仓库首次部署 Pages 时设置 **Settings → Pages → Source: GitHub Actions**。
 
 ## 数据与代码
 
@@ -167,14 +167,14 @@ Release 包含便携 ZIP、Inno Setup 安装包、SHA-256 校验、构建信息�
 
 - [OpenSpeak](https://github.com/QianYuan1437/OpenSpeak)：主题实现与视觉风格。
 - [media_kit](https://github.com/media-kit/media-kit)：Flutter 视频/音频播放。
-- [window_manager](https://github.com/leanflutter/window_manager)、[tray_manager](https://github.com/leanflutter/tray_manager)：Windows 窗口与系统托盘。
+- [window_manager](https://github.com/leanflutter/window_manager)、[tray_manager](https://github.com/leanflutter/tray_manager)：桌面窗口与系统托盘。
 - [Steam Deck Wallpaper bridge](https://github.com/DavisSolomon/Stream-Deck-Wallpaper-Engine)：参考其文档中的 Steam Workshop 目录约定；扫描实现为本项目原创。
 
 PaperPlay 与 Valve / Wallpaper Engine 无隶属关系，不分发用户媒体。
 
 ## Ubuntu 24.04 amd64
 
-使用 `sudo apt install ./PaperPlay-1.0.20-ubuntu-24.04-amd64.deb` 安装。tar.gz 用户需安装 libmpv2、libgtk-3-0t64、libayatana-appindicator3-1、libkeybinder-3.0-0。支持原生 Steam、Flatpak、Snap 本地订阅目录与手动添加目录。
+使用 `sudo apt install ./PaperPlay-1.0.20-ubuntu-24.04-amd64.deb` 安装。tar.gz 用户需安装 libmpv2、libgtk-3-0t64、libayatana-appindicator3-1、libkeybinder-3.0-0、xdg-desktop-portal 及桌面对应的 portal 后端。支持原生 Steam、Flatpak、Snap 本地订阅目录与手动添加目录。
 
 Linux 使用纯色窗口；性能统计提供 CPU、内存和 I/O，GPU 暂显示「—」。GNOME 托盘需要 Ubuntu AppIndicators 扩展。X11 路径由 CI 验证，Wayland 仍需实机验证。
 

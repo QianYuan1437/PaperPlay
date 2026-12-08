@@ -1,5 +1,5 @@
 name: paperplay
-description: Wallpaper Engine video library and local media player for Windows.
+description: Wallpaper Engine video library and local media player for Windows and Ubuntu.
 publish_to: none
 version: 1.0.20+21
 environment:
