@@ -326,8 +326,8 @@ class _AppShellState extends State<AppShell> {
             // Keep one pixel behind the opaque Linux shell, never offstage.
             if (index != 0 && index != 3)
               Positioned(
-                left: 0,
-                top: 0,
+                left: 8,
+                top: 8,
                 width: 1,
                 height: 1,
                 child: ValueListenableBuilder(
@@ -345,8 +345,8 @@ class _AppShellState extends State<AppShell> {
             // Conceal the render target even when the shell is translucent.
             if (index != 0 && index != 3)
               Positioned(
-                left: 0,
-                top: 0,
+                left: 8,
+                top: 8,
                 width: 1,
                 height: 1,
                 child: ColoredBox(color: colors.surface),
