@@ -31,34 +31,19 @@ static void my_application_activate(GApplication* application) {
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
-  // Use a header bar when running in GNOME as this is the common style used
-  // by applications and is the setup most users will be using (e.g. Ubuntu
-  // desktop).
-  // If running on X and not using GNOME then just use a traditional title bar
-  // in case the window manager does more exotic layout, e.g. tiling.
-  // If running on Wayland assume the header bar will work (may need changing
-  // if future cases occur).
-  gboolean use_header_bar = TRUE;
-#ifdef GDK_WINDOWING_X11
-  GdkScreen* screen = gtk_window_get_screen(window);
-  if (GDK_IS_X11_SCREEN(screen)) {
-    const gchar* wm_name = gdk_x11_screen_get_window_manager_name(screen);
-    if (g_strcmp0(wm_name, "GNOME Shell") != 0) {
-      use_header_bar = FALSE;
-    }
-  }
-#endif
-  if (use_header_bar) {
-    GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
-    gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "PaperPlay");
-    gtk_header_bar_set_show_close_button(header_bar, TRUE);
-    gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
-  } else {
-    gtk_window_set_title(window, "PaperPlay");
-  }
-
-  gtk_window_set_default_size(window, 1280, 720);
+  // PaperPlay supplies one title bar and eight resize hit regions in Flutter.
+  gtk_window_set_title(window, "PaperPlay");
+  gtk_window_set_decorated(window, FALSE);
+  gtk_window_set_resizable(window, TRUE);
+  gtk_window_set_default_size(window, 1000, 680);
+  gtk_widget_set_app_paintable(GTK_WIDGET(window), TRUE);
+  GdkVisual* visual = gdk_screen_get_rgba_visual(gtk_window_get_screen(window));
+  if (visual) gtk_widget_set_visual(GTK_WIDGET(window), visual);
+  GtkCssProvider* css = gtk_css_provider_new();
+  gtk_css_provider_load_from_data(css, "window { background-color: transparent; }", -1, nullptr);
+  gtk_style_context_add_provider(gtk_widget_get_style_context(GTK_WIDGET(window)),
+      GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+  g_object_unref(css);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -72,6 +57,7 @@ static void my_application_activate(GApplication* application) {
   fl_view_set_background_color(view, &background_color);
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
+  g_object_set_data(G_OBJECT(window), "paperplay-view", view);
 
   // Show the window when Flutter renders.
   // Requires the view to be realized so we can start rendering.
@@ -96,6 +82,14 @@ static void my_application_activate(GApplication* application) {
               GTK_APPLICATION_INHIBIT_IDLE, "Video playback");
           if (!enabled && cookie) { gtk_application_uninhibit(app, cookie); cookie = 0; }
           g_object_set_data(G_OBJECT(window), "inhibit-cookie", GUINT_TO_POINTER(cookie));
+          fl_method_call_respond_success(call, nullptr, nullptr);
+        } else if (g_strcmp0(fl_method_call_get_name(call), "setAppearance") == 0) {
+          const gboolean transparent = fl_value_get_bool(fl_method_call_get_args(call));
+          FlView* view = FL_VIEW(g_object_get_data(G_OBJECT(window), "paperplay-view"));
+          GdkRGBA color;
+          gdk_rgba_parse(&color, transparent ? "rgba(0,0,0,0)" : "#17171f");
+          fl_view_set_background_color(view, &color);
+          gtk_widget_queue_draw(GTK_WIDGET(window));
           fl_method_call_respond_success(call, nullptr, nullptr);
         } else {
           fl_method_call_respond_not_implemented(call, nullptr);

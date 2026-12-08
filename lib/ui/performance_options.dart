@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../models/video_loading.dart';
@@ -112,14 +113,14 @@ class AppearanceOptions extends StatelessWidget {
       ListTile(
         title: const Text('窗口材质'),
         trailing: RoundedSelect(
-          value: Platform.isLinux ? 'solid' : app.windowEffect,
+          value: Platform.isLinux && app.windowEffect == 'mica'
+              ? 'acrylic'
+              : app.windowEffect,
           options: {
             'solid': '纯色',
-            if (!Platform.isLinux) ...{
-              'transparent': '透明',
-              'acrylic': '亚克力',
-              'mica': '云母',
-            },
+            'transparent': '透明',
+            'acrylic': Platform.isLinux ? '亚克力（桌面扩展）' : '亚克力',
+            if (!Platform.isLinux) 'mica': '云母',
           },
           onSelected: (value) {
             app.windowEffect = value;
@@ -142,6 +143,16 @@ class AppearanceOptions extends StatelessWidget {
           onChangeEnd: (_) => app.persist(),
         ),
       ],
+      if (Platform.isLinux && app.windowEffect == 'acrylic')
+        OutlinedButton.icon(
+          icon: const Icon(Icons.open_in_new_rounded),
+          label: const Text('配置桌面背景模糊'),
+          onPressed: () => launchUrl(
+            Uri.parse(
+              'https://extensions.gnome.org/extension/3193/blur-my-shell/',
+            ),
+          ),
+        ),
       if (app.appearanceMessage != null)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),

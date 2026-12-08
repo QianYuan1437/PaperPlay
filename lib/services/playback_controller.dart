@@ -101,6 +101,11 @@ class PlaybackController extends ChangeNotifier {
     }
   }
 
+  Future<void> setVolume(double value) async {
+    await player.setVolume((value.clamp(0, 100) / 5).round() * 5.0);
+    onPersist?.call();
+  }
+
   void setRememberProgress(bool value) {
     progress.setEnabled(value);
     captureProgress();

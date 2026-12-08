@@ -145,8 +145,7 @@ class AppState extends ChangeNotifier {
 
   // VideoController initializes after the first Flutter frame. Never await a
   // native player operation before runApp/pumpWidget: that deadlocks startup.
-  Future<void> initializePlayback() =>
-      playback.player.setVolume(restoredVolume);
+  Future<void> initializePlayback() => playback.setVolume(restoredVolume);
 
   Map<String, dynamic> snapshot() => {
     'subscriptions': subscriptions.map((e) => e.toJson()).toList(),

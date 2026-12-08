@@ -10,12 +10,6 @@ class WindowAppearance {
   Object? _requested;
   bool disposed = false;
   Future<void> apply(AppState app) {
-    if (Platform.isLinux) {
-      if (_requested == 'linux') return Future.value();
-      _requested = 'linux';
-      app.appearanceApplied(translucent: false, message: null);
-      return Future.value();
-    }
     final dark =
         app.themeMode == ThemeMode.dark ||
         (app.themeMode == ThemeMode.system &&
@@ -27,6 +21,23 @@ class WindowAppearance {
     _pending = _pending.then((_) async {
       if (disposed || _requested != key) return;
       try {
+        if (Platform.isLinux) {
+          final transparent = app.windowEffect != 'solid';
+          await PerformanceMonitor.channel.invokeMethod<void>(
+            'setAppearance',
+            transparent,
+          );
+          if (!disposed && _requested == key) {
+            app.appearanceApplied(
+              translucent: transparent,
+              message:
+                  app.windowEffect == 'acrylic' || app.windowEffect == 'mica'
+                  ? '桌面背景模糊需在 GNOME 的 Blur my Shell 中启用应用模糊，并添加 PaperPlay；未启用时显示透明效果。'
+                  : null,
+            );
+          }
+          return;
+        }
         // Leave the default compositor untouched until effects are requested.
         if (app.windowEffect == 'solid' && _initialized == null) return;
         _initialized ??= acrylic.Window.initialize();

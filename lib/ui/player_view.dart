@@ -8,6 +8,7 @@ import '../app_state.dart';
 import '../models/queue_order.dart';
 import '../services/playback_controller.dart';
 import 'widgets.dart';
+import 'volume_control.dart';
 import 'playback_timeline.dart';
 import 'marquee_title.dart';
 import 'video_controls_surface.dart';
@@ -259,11 +260,10 @@ class _VideoControls extends StatelessWidget {
             .seek(playback.player.state.position - const Duration(seconds: 5)),
         const SingleActivator(LogicalKeyboardKey.arrowRight): () => playback
             .seek(playback.player.state.position + const Duration(seconds: 5)),
-        const SingleActivator(LogicalKeyboardKey.arrowUp): () => playback.player
-            .setVolume((playback.player.state.volume + 5).clamp(0, 100)),
-        const SingleActivator(LogicalKeyboardKey.arrowDown): () => playback
-            .player
-            .setVolume((playback.player.state.volume - 5).clamp(0, 100)),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+            playback.setVolume(playback.player.state.volume + 5),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+            playback.setVolume(playback.player.state.volume - 5),
         const SingleActivator(LogicalKeyboardKey.keyF): () =>
             state.toggleFullscreen(),
         const SingleActivator(LogicalKeyboardKey.escape): () =>
@@ -292,7 +292,19 @@ class _VideoControls extends StatelessWidget {
           icon: const Icon(Icons.skip_next_rounded),
         ),
         const Spacer(),
-        const MaterialDesktopVolumeButton(),
+        StreamBuilder<double>(
+          stream: playback.player.stream.volume,
+          initialData: playback.player.state.volume,
+          builder: (context, snapshot) => Theme(
+            data: Theme.of(
+              context,
+            ).copyWith(iconTheme: const IconThemeData(color: Colors.white)),
+            child: VolumeControl(
+              value: snapshot.data ?? 70,
+              onChanged: playback.setVolume,
+            ),
+          ),
+        ),
         const MaterialDesktopFullscreenButton(),
       ],
     );
@@ -305,7 +317,7 @@ class _VideoControls extends StatelessWidget {
           VideoControlsSurface(
             shortcuts: controls.keyboardShortcuts!,
             onFullscreen: state.toggleFullscreen,
-            onVolumeScroll: (delta) => playback.player.setVolume(
+            onVolumeScroll: (delta) => playback.setVolume(
               (playback.player.state.volume + (delta > 0 ? -5 : 5)).clamp(
                 0,
                 100,
@@ -494,33 +506,10 @@ class PlaybackBar extends StatelessWidget {
                   StreamBuilder<double>(
                     stream: playback.player.stream.volume,
                     initialData: playback.player.state.volume,
-                    builder: (context, volume) => Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: '静音 / 恢复音量',
-                          icon: Icon(
-                            (volume.data ?? 0) == 0
-                                ? Icons.volume_off_rounded
-                                : Icons.volume_up_rounded,
-                          ),
-                          onPressed: () {
-                            playback.player.setVolume(
-                              (volume.data ?? 0) == 0 ? 70 : 0,
-                            );
-                            app.persist();
-                          },
-                        ),
-                        SizedBox(
-                          width: 90,
-                          child: Slider(
-                            value: (volume.data ?? 70).clamp(0, 100),
-                            max: 100,
-                            onChanged: playback.player.setVolume,
-                            onChangeEnd: (_) => app.persist(),
-                          ),
-                        ),
-                      ],
+                    builder: (context, volume) => VolumeControl(
+                      value: volume.data ?? 70,
+                      onChanged: playback.setVolume,
+                      onChangeEnd: (_) => app.persist(),
                     ),
                   ),
                 ],

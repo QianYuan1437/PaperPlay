@@ -317,32 +317,43 @@ class _AppShellState extends State<AppShell> {
         ),
       );
       if (!Platform.isLinux) return shell;
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          // Linux's GL backend renders through Flutter texture callbacks.
-          // Pages without PlayerView still need a live render target for mpv.
-          // Keep one pixel behind the opaque Linux shell, never offstage.
-          if (index != 0 && index != 3)
-            Positioned(
-              left: 0,
-              top: 0,
-              width: 1,
-              height: 1,
-              child: ValueListenableBuilder(
-                valueListenable: app.playback.video.notifier,
-                builder: (context, controller, _) => controller == null
-                    ? const SizedBox.shrink()
-                    : ValueListenableBuilder<int?>(
-                        valueListenable: controller.id,
-                        builder: (context, id, _) => id == null
-                            ? const SizedBox.shrink()
-                            : Texture(textureId: id),
-                      ),
+      return VirtualWindowFrame(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Linux's GL backend renders through Flutter texture callbacks.
+            // Pages without PlayerView still need a live render target for mpv.
+            // Keep one pixel behind the opaque Linux shell, never offstage.
+            if (index != 0 && index != 3)
+              Positioned(
+                left: 0,
+                top: 0,
+                width: 1,
+                height: 1,
+                child: ValueListenableBuilder(
+                  valueListenable: app.playback.video.notifier,
+                  builder: (context, controller, _) => controller == null
+                      ? const SizedBox.shrink()
+                      : ValueListenableBuilder<int?>(
+                          valueListenable: controller.id,
+                          builder: (context, id, _) => id == null
+                              ? const SizedBox.shrink()
+                              : Texture(textureId: id),
+                        ),
+                ),
               ),
-            ),
-          shell,
-        ],
+            // Conceal the render target even when the shell is translucent.
+            if (index != 0 && index != 3)
+              Positioned(
+                left: 0,
+                top: 0,
+                width: 1,
+                height: 1,
+                child: ColoredBox(color: colors.surface),
+              ),
+            shell,
+          ],
+        ),
       );
     },
   );
