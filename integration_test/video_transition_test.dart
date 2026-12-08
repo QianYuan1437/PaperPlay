@@ -114,12 +114,13 @@ void main() {
       }
       final stale = <String>[];
       final firstFrames = <int>[];
+      final rounds = const int.fromEnvironment('TRANSITION_ROUNDS') > 0
+          ? const int.fromEnvironment('TRANSITION_ROUNDS')
+          : Platform.isLinux && scenario == 'audio-paused'
+          ? 40
+          : 8;
       if (paused) await playback.player.pause();
-      for (
-        var round = 0;
-        round < const int.fromEnvironment('TRANSITION_ROUNDS', defaultValue: 8);
-        round++
-      ) {
+      for (var round = 0; round < rounds; round++) {
         if (audioTransition) {
           await playback.setAudioOnly(true);
           await playback.seek(const Duration(seconds: 5));
@@ -132,9 +133,11 @@ void main() {
             ? playback.next()
             : playback.previous();
         var reached = false;
+        var lastPixel = <int>[];
         for (var frame = 0; frame < 24; frame++) {
           await tester.pump();
           final c = await pixel();
+          lastPixel = c;
           final old = audioTransition || round.isEven ? red(c) : blue(c);
           if (old) {
             stale.add(
@@ -149,7 +152,16 @@ void main() {
           );
         }
         await operation;
-        expect(reached, isTrue);
+        expect(
+          reached,
+          isTrue,
+          reason:
+              '$scenario round=$round elapsed=${watch.elapsedMilliseconds}ms '
+              'pixel=$lastPixel ready=${playback.videoReady} '
+              'position=${playback.player.state.position} '
+              'track=${playback.player.state.track.video.id} '
+              'playing=${playback.playing} stale=$stale firstFrames=$firstFrames',
+        );
         expect(playback.videoReady, isTrue);
         expect(playback.playing, !paused);
         expect(identical(tester.state(find.byType(Video)), surface), isTrue);
