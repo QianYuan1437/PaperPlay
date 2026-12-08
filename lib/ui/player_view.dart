@@ -296,9 +296,13 @@ class _VideoControls extends StatelessWidget {
           stream: playback.player.stream.volume,
           initialData: playback.player.state.volume,
           builder: (context, snapshot) => Theme(
-            data: Theme.of(
-              context,
-            ).copyWith(iconTheme: const IconThemeData(color: Colors.white)),
+            data: Theme.of(context).copyWith(
+              iconTheme: const IconThemeData(color: Colors.white),
+              textTheme: Theme.of(context).textTheme.apply(
+                bodyColor: Colors.white,
+                displayColor: Colors.white,
+              ),
+            ),
             child: VolumeControl(
               value: snapshot.data ?? 70,
               onChanged: playback.setVolume,
