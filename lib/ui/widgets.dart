@@ -219,6 +219,17 @@ class MediaArt extends StatelessWidget {
                 height: height,
                 fit: BoxFit.cover,
                 cacheWidth: 640,
+                frameBuilder: (context, child, frame, synchronous) {
+                  if (synchronous || MediaQuery.disableAnimationsOf(context)) {
+                    return child;
+                  }
+                  return AnimatedOpacity(
+                    opacity: frame == null ? 0 : 1,
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    child: child,
+                  );
+                },
                 errorBuilder: (_, _, _) => fallback,
               ),
       ),
