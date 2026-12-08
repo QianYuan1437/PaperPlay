@@ -32,6 +32,7 @@ jobs:
         run: |
           xvfb-run -a dbus-run-session -- flutter test integration_test/audio_switch_test.dart -d linux
           xvfb-run -a dbus-run-session -- flutter test integration_test/video_transition_test.dart -d linux --dart-define=SOFTWARE_RENDERING=true
+          xvfb-run -a dbus-run-session -- bash -c 'openbox >/tmp/paperplay-openbox.log 2>&1 & flutter test integration_test/tray_audio_resume_test.dart -d linux'
       - run: flutter build linux --release
       - name: Package and validate deb
         run: |
