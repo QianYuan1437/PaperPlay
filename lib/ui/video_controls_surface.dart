@@ -57,7 +57,13 @@ class _VideoControlsSurfaceState extends State<VideoControlsSurface> {
 
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
-    bindings: widget.shortcuts,
+    bindings: {
+      for (final shortcut in widget.shortcuts.entries)
+        shortcut.key: () {
+          _show();
+          shortcut.value();
+        },
+    },
     child: Focus(
       autofocus: true,
       child: MouseRegion(
@@ -80,7 +86,8 @@ class _VideoControlsSurfaceState extends State<VideoControlsSurface> {
           onPointerUp: _release,
           onPointerCancel: _release,
           onPointerSignal: (event) {
-            if (event is PointerScrollEvent) {
+            if (event is PointerScrollEvent && event.scrollDelta.dy != 0) {
+              _show();
               widget.onVolumeScroll(event.scrollDelta.dy);
             }
           },
