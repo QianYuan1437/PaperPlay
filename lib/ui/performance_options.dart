@@ -113,11 +113,13 @@ class AppearanceOptions extends StatelessWidget {
         title: const Text('窗口材质'),
         trailing: RoundedSelect(
           value: Platform.isLinux ? 'solid' : app.windowEffect,
-          options: const {
+          options: {
             'solid': '纯色',
-            'transparent': '透明',
-            'acrylic': '亚克力',
-            'mica': '云母',
+            if (!Platform.isLinux) ...{
+              'transparent': '透明',
+              'acrylic': '亚克力',
+              'mica': '云母',
+            },
           },
           onSelected: (value) {
             app.windowEffect = value;

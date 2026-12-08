@@ -1,6 +1,6 @@
 # PaperPlay
 
-Windows 上的 **Wallpaper Engine 视频订阅管理器与本地影音播放器**。基于 Flutter，界面沿用 [OpenSpeak](https://github.com/QianYuan1437/OpenSpeak) 的圆角卡片与主题系统。
+Windows / Ubuntu 24.04 上的 **Wallpaper Engine 视频订阅管理器与本地影音播放器**。基于 Flutter，界面沿用 [OpenSpeak](https://github.com/QianYuan1437/OpenSpeak) 的圆角卡片与主题系统。
 
 [下载 Windows 版](https://github.com/QianYuan1437/PaperPlay/releases/latest) · [官方网站](https://QianYuan1437.github.io/PaperPlay/) · [全部 Release](https://github.com/QianYuan1437/PaperPlay/releases)
 
@@ -171,3 +171,11 @@ Release 包含便携 ZIP、Inno Setup 安装包、SHA-256 校验、构建信息�
 - [Steam Deck Wallpaper bridge](https://github.com/DavisSolomon/Stream-Deck-Wallpaper-Engine)：参考其文档中的 Steam Workshop 目录约定；扫描实现为本项目原创。
 
 PaperPlay 与 Valve / Wallpaper Engine 无隶属关系，不分发用户媒体。
+
+## Ubuntu 24.04 amd64
+
+使用 `sudo apt install ./PaperPlay-1.0.20-ubuntu-24.04-amd64.deb` 安装。tar.gz 用户需安装 libmpv2、libgtk-3-0t64、libayatana-appindicator3-1、libkeybinder-3.0-0。支持原生 Steam、Flatpak、Snap 本地订阅目录与手动添加目录。
+
+Linux 使用纯色窗口；性能统计提供 CPU、内存和 I/O，GPU 暂显示「—」。GNOME 托盘需要 Ubuntu AppIndicators 扩展。X11 路径由 CI 验证，Wayland 仍需实机验证。
+
+Ubuntu 工作流支持 main、PR 和手动触发；正式 Release 同时包含 Windows 和 Ubuntu 的安装包、压缩包及校验文件。

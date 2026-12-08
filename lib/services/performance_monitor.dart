@@ -80,13 +80,16 @@ class PerformanceMonitor extends ChangeNotifier {
           bytes += int.parse(line.split(':').last.trim());
         }
       }
+      final status = await File('/proc/self/status').readAsString();
+      final anon = RegExp(r'RssAnon:\s+(\d+)').firstMatch(status);
+      final privateBytes = anon == null ? 0 : int.parse(anon[1]!) * 1024;
       final cpu = int.parse(fields[11]) + int.parse(fields[12]);
       return ProcessCounters(
         _clock.elapsedMicroseconds / 1e6,
         (cpu * 1e7 / await _linuxTicks).round(),
         Platform.numberOfProcessors,
         ProcessInfo.currentRss,
-        ProcessInfo.currentRss,
+        privateBytes,
         bytes,
       );
     }

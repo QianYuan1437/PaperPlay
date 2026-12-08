@@ -53,8 +53,9 @@ class DesktopService with WindowListener, TrayListener, WidgetsBindingObserver {
       await trayManager.setIcon(
         Platform.isLinux ? 'assets/logo.png' : 'assets/tray.ico',
       );
-      if (Platform.isWindows)
+      if (Platform.isWindows) {
         await trayManager.setToolTip('PaperPlay · 你的私人影音库');
+      }
       trayManager.addListener(this);
       trayReady = true;
       await syncPlaybackIndicator();
@@ -121,11 +122,12 @@ class DesktopService with WindowListener, TrayListener, WidgetsBindingObserver {
               : (playing ? 'assets/tray_playing.ico' : 'assets/tray.ico');
           await trayManager.setIcon(icon);
           if (Platform.isWindows) await windowManager.setIcon(icon);
-          if (Platform.isWindows)
+          if (Platform.isWindows) {
             await trayManager.setToolTip(
               'PaperPlay · ${playing ? '正在播放' : '已暂停'}'
               '${app.privacyMode ? '' : ' · $title'}',
             );
+          }
           await trayManager.setContextMenu(
             Menu(
               items: [

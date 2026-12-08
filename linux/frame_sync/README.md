@@ -1,0 +1,1 @@
+Pinned media_kit_video 2.0.1 Linux sources (MIT; original notices retained), with PaperPlay fresh-frame synchronization for GL and software rendering. Source hashes are checked by CMake. Global pub cache is untouched.

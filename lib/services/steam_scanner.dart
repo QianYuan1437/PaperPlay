@@ -74,7 +74,7 @@ class SteamScanner {
     }
     if (Platform.isLinux) {
       final home = Platform.environment['HOME'];
-      if (home != null)
+      if (home != null) {
         candidates.addAll([
           p.join(home, '.steam', 'steam'),
           p.join(home, '.local', 'share', 'Steam'),
@@ -89,6 +89,7 @@ class SteamScanner {
           ),
           p.join(home, 'snap', 'steam', 'common', '.local', 'share', 'Steam'),
         ]);
+      }
     }
     final libraries = <String>{...candidates};
     for (final root in candidates) {
