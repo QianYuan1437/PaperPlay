@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -64,10 +65,36 @@ class ResourceSample {
 class PerformanceMonitor extends ChangeNotifier {
   PerformanceMonitor({Future<ProcessCounters> Function()? read}) : _read = read;
   static const channel = MethodChannel('paperplay/metrics');
-  static Future<ProcessCounters> readNative({bool reset = false}) async =>
-      ProcessCounters.fromMap(
-        (await channel.invokeMapMethod<dynamic, dynamic>('sample', reset))!,
+  static final _clock = Stopwatch()..start();
+  static final _linuxTicks = Process.run('getconf', [
+    'CLK_TCK',
+  ]).then((result) => int.parse('${result.stdout}'.trim()));
+  static Future<ProcessCounters> readNative({bool reset = false}) async {
+    if (Platform.isLinux) {
+      final stat = await File('/proc/self/stat').readAsString();
+      final fields = stat.substring(stat.lastIndexOf(')') + 2).split(' ');
+      final io = await File('/proc/self/io').readAsLines();
+      var bytes = 0;
+      for (final line in io) {
+        if (line.startsWith('read_bytes:') || line.startsWith('write_bytes:')) {
+          bytes += int.parse(line.split(':').last.trim());
+        }
+      }
+      final cpu = int.parse(fields[11]) + int.parse(fields[12]);
+      return ProcessCounters(
+        _clock.elapsedMicroseconds / 1e6,
+        (cpu * 1e7 / await _linuxTicks).round(),
+        Platform.numberOfProcessors,
+        ProcessInfo.currentRss,
+        ProcessInfo.currentRss,
+        bytes,
       );
+    }
+    return ProcessCounters.fromMap(
+      (await channel.invokeMapMethod<dynamic, dynamic>('sample', reset))!,
+    );
+  }
+
   final Future<ProcessCounters> Function()? _read;
   final List<ResourceSample> samples = [];
   Timer? _timer;

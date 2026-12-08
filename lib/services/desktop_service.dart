@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
@@ -49,8 +50,11 @@ class DesktopService with WindowListener, TrayListener, WidgetsBindingObserver {
     // Keep taskbar hover captions independent of the current media metadata.
     await windowManager.setTitle('PaperPlay');
     try {
-      await trayManager.setIcon('assets/tray.ico');
-      await trayManager.setToolTip('PaperPlay · 你的私人影音库');
+      await trayManager.setIcon(
+        Platform.isLinux ? 'assets/logo.png' : 'assets/tray.ico',
+      );
+      if (Platform.isWindows)
+        await trayManager.setToolTip('PaperPlay · 你的私人影音库');
       trayManager.addListener(this);
       trayReady = true;
       await syncPlaybackIndicator();
@@ -112,13 +116,16 @@ class DesktopService with WindowListener, TrayListener, WidgetsBindingObserver {
         .then((_) async {
           if (_quitting || _disposed) return;
           if (_requestedPlaying != playing || _requestedTitle != title) return;
-          final icon = playing ? 'assets/tray_playing.ico' : 'assets/tray.ico';
+          final icon = Platform.isLinux
+              ? (playing ? 'assets/logo_playing.png' : 'assets/logo.png')
+              : (playing ? 'assets/tray_playing.ico' : 'assets/tray.ico');
           await trayManager.setIcon(icon);
-          await windowManager.setIcon(icon);
-          await trayManager.setToolTip(
-            'PaperPlay · ${playing ? '正在播放' : '已暂停'}'
-            '${app.privacyMode ? '' : ' · $title'}',
-          );
+          if (Platform.isWindows) await windowManager.setIcon(icon);
+          if (Platform.isWindows)
+            await trayManager.setToolTip(
+              'PaperPlay · ${playing ? '正在播放' : '已暂停'}'
+              '${app.privacyMode ? '' : ' · $title'}',
+            );
           await trayManager.setContextMenu(
             Menu(
               items: [

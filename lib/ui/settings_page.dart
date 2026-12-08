@@ -362,8 +362,10 @@ class _AboutCard extends StatelessWidget {
                 child: const Text('项目主页'),
               ),
               OutlinedButton(
-                onPressed: () =>
-                    Process.run('explorer.exe', [app.store.file.parent.path]),
+                onPressed: () => Process.run(
+                  Platform.isLinux ? 'xdg-open' : 'explorer.exe',
+                  [app.store.file.parent.path],
+                ),
                 child: const Text('打开数据目录'),
               ),
               OutlinedButton(

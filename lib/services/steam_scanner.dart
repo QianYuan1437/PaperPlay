@@ -72,6 +72,24 @@ class SteamScanner {
       final base = Platform.environment[name];
       if (base != null) candidates.add(p.join(base, 'Steam'));
     }
+    if (Platform.isLinux) {
+      final home = Platform.environment['HOME'];
+      if (home != null)
+        candidates.addAll([
+          p.join(home, '.steam', 'steam'),
+          p.join(home, '.local', 'share', 'Steam'),
+          p.join(
+            home,
+            '.var',
+            'app',
+            'com.valvesoftware.Steam',
+            '.local',
+            'share',
+            'Steam',
+          ),
+          p.join(home, 'snap', 'steam', 'common', '.local', 'share', 'Steam'),
+        ]);
+    }
     final libraries = <String>{...candidates};
     for (final root in candidates) {
       for (final file in [

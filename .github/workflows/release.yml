@@ -1,4 +1,4 @@
-name: Windows Release
+name: Windows and Ubuntu Release
 on:
   push:
     tags: ['v*']
@@ -7,14 +7,17 @@ on:
       version:
         description: 'Release version (X.Y.Z); creates a new immutable version tag'
         required: true
-        default: '1.0.19'
+        default: '1.0.20'
 permissions:
   contents: write
 concurrency:
   group: release-${{ github.ref }}-${{ inputs.version }}
   cancel-in-progress: false
 jobs:
+  linux:
+    uses: ./.github/workflows/linux.yml
   release:
+    needs: linux
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v7
@@ -106,6 +109,10 @@ jobs:
           path: dist/*
           retention-days: 90
           overwrite: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: PaperPlay-ubuntu-24.04-amd64
+          path: dist
       - name: Publish complete release
         shell: pwsh
         env:

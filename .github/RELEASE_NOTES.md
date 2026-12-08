@@ -1,9 +1,11 @@
-## PaperPlay v1.0.19
+## PaperPlay v1.0.20
 
-- 修复纯音频播放时从托盘恢复主窗口，声音与进度条短暂停顿的问题。
-- 恢复纯音频界面时保持后台已经关闭的视频解码器，避免「快速切换」策略重新启动视频解码、阻塞音频播放时钟；明确切换到视频模式后才恢复画面。
-- 同步覆盖任务栏最小化恢复；保持暂停状态、前台快速切换、节省资源选项及后台优化行为。
-- 新增真实托盘点击和任务栏恢复测试，检查时钟连续性、重复恢复、暂停保持与后续视频播放，并用 4K 长关键帧间隔媒体验证。
-- 补充新帧与 Flutter 当前纹理的匹配检查，避免分辨率变化时新纹理通知滞后导致旧画面短暂露出；新增延迟绑定回归。
+- 新增 Ubuntu 24.04 amd64 桌面版本，包含视频订阅库、本地媒体、播放队列、纯音频、续播和托盘操作。
+- 支持原生 Steam、Flatpak 和 Snap 的本地库路径，Linux 文件名保持大小写区分。
+- 移植新帧同步与音频后台恢复策略；Linux 性能面板提供 CPU、内存和 I/O，GPU 不可读时显示「—」。
+- Linux 使用纯色窗口，亚克力、云母及 Windows 专用效果不提供。
+- GitHub Actions 在 Ubuntu 24.04 构建并测试，提供 .deb、tar.gz、构建信息和 SHA256；Windows 安装包继续同步提供。
 
-Windows x64 安装包、便携包、构建信息与 SHA256 校验文件随版本提供。
+Ubuntu 安装：`sudo apt install ./PaperPlay-1.0.20-ubuntu-24.04-amd64.deb`。
+便携压缩包仍需系统安装 libmpv2、libgtk-3-0t64、libayatana-appindicator3-1、libkeybinder-3.0-0。
+GNOME 托盘需要启用 Ubuntu AppIndicators 扩展。X11 路径由 CI 验证；Wayland 桌面仍需实机验证。

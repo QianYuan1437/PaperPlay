@@ -535,9 +535,10 @@ class _MediaCard extends StatelessWidget {
                   ),
                   MenuItemButton(
                     onPressed: () async {
-                      await Process.run('explorer.exe', [
-                        p.dirname(entry.path),
-                      ]);
+                      await Process.run(
+                        Platform.isLinux ? 'xdg-open' : 'explorer.exe',
+                        [p.dirname(entry.path)],
+                      );
                     },
                     leadingIcon: const Icon(Icons.folder_open_rounded),
                     child: const Text('打开所在文件夹'),

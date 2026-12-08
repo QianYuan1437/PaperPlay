@@ -15,7 +15,10 @@ class VideoFrameFence extends ChangeNotifier {
   static final _library = DynamicLibrary.open(
     p.join(
       File(Platform.resolvedExecutable).parent.path,
-      'media_kit_video_plugin.dll',
+      Platform.isLinux ? 'lib' : '.',
+      Platform.isLinux
+          ? 'libmedia_kit_video_plugin.so'
+          : 'media_kit_video_plugin.dll',
     ),
   );
   static final _request = _library

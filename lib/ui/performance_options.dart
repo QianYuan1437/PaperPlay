@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../models/video_loading.dart';
@@ -111,7 +112,7 @@ class AppearanceOptions extends StatelessWidget {
       ListTile(
         title: const Text('窗口材质'),
         trailing: RoundedSelect(
-          value: app.windowEffect,
+          value: Platform.isLinux ? 'solid' : app.windowEffect,
           options: const {
             'solid': '纯色',
             'transparent': '透明',

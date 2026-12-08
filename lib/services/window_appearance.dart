@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart' as acrylic;
 import '../app_state.dart';
@@ -9,6 +10,12 @@ class WindowAppearance {
   Object? _requested;
   bool disposed = false;
   Future<void> apply(AppState app) {
+    if (Platform.isLinux) {
+      if (_requested == 'linux') return Future.value();
+      _requested = 'linux';
+      app.appearanceApplied(translucent: false, message: null);
+      return Future.value();
+    }
     final dark =
         app.themeMode == ThemeMode.dark ||
         (app.themeMode == ThemeMode.system &&

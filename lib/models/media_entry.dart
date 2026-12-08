@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:path/path.dart' as p;
 
 enum MediaSource { wallpaper, local }
@@ -24,7 +25,9 @@ const audioExtensions = {
   'opus',
   'wma',
 };
-String pathKey(String value) => p.normalize(p.absolute(value)).toLowerCase();
+String pathKey(String value) => Platform.isWindows
+    ? p.normalize(p.absolute(value)).toLowerCase()
+    : p.normalize(p.absolute(value));
 String extension(String value) =>
     p.extension(value).replaceFirst('.', '').toLowerCase();
 
