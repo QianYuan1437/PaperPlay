@@ -6,7 +6,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:window_manager/window_manager.dart';
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
   testWidgets(
     'Linux appearance changes preserve visibility and resizable content',
     (tester) async {
@@ -25,10 +26,18 @@ void main() {
       }
       for (final size in [Size(900, 620), Size(1050, 720)]) {
         await windowManager.setSize(size);
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 350)),
-        );
-        final actual = await windowManager.getSize();
+        var actual = await windowManager.getSize();
+        final watch = Stopwatch()..start();
+        while (((actual.width - size.width).abs() +
+                    (actual.height - size.height).abs()) >
+                2 &&
+            watch.elapsed < const Duration(seconds: 3)) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+          actual = await windowManager.getSize();
+        }
         expect(actual.width, closeTo(size.width, 2));
         expect(actual.height, closeTo(size.height, 2));
       }
