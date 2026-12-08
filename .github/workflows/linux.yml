@@ -10,6 +10,7 @@ permissions:
 jobs:
   linux:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     env:
       LIBGL_ALWAYS_SOFTWARE: '1'
       GDK_BACKEND: x11
@@ -28,11 +29,12 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
-      - name: Native video and audio regression
-        run: |
-          xvfb-run -a dbus-run-session -- flutter test integration_test/audio_switch_test.dart -d linux
-          xvfb-run -a dbus-run-session -- flutter test integration_test/video_transition_test.dart -d linux --dart-define=SOFTWARE_RENDERING=true
-          xvfb-run -a dbus-run-session -- bash -c 'openbox >/tmp/paperplay-openbox.log 2>&1 & flutter test integration_test/tray_audio_resume_test.dart -d linux'
+      - name: Native audio switching
+        run: xvfb-run -a dbus-run-session -- flutter test integration_test/audio_switch_test.dart -d linux
+      - name: Native video pixel regression
+        run: xvfb-run -a dbus-run-session -- flutter test integration_test/video_transition_test.dart -d linux --dart-define=SOFTWARE_RENDERING=true
+      - name: Native tray and foreground audio continuity
+        run: xvfb-run -a dbus-run-session -- bash -c 'openbox >/tmp/paperplay-openbox.log 2>&1 & flutter test integration_test/tray_audio_resume_test.dart -d linux'
       - run: flutter build linux --release
       - name: Package and validate deb
         run: |
