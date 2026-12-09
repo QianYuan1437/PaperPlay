@@ -53,7 +53,10 @@ void main() {
       final app = AppState(
         LibraryStore(File(p.join(temporary.path, 'library.json'))),
         playback,
-        updates: UpdateService(fetch: () async => {'tag_name': 'v1.1.1'}),
+        updates: UpdateService(
+          currentVersion: '1.1.0',
+          fetch: () async => {'tag_name': 'v1.1.1'},
+        ),
       );
       await app.initialize();
       app.autoScan = false;
