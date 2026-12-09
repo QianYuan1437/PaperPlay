@@ -12,13 +12,14 @@
 #include "include/media_kit_video/texture_sw.h"
 
 #include <epoxy/egl.h>
-#include <epoxy/glx.h>
+#include "glx_context.h"
 #include <gdk/gdkwayland.h>
 #include <gdk/gdkx.h>
 
 struct _VideoOutput {
   GObject parent_instance;
   TextureGL* texture_gl;
+  PaperPlayGlxContext glx;
   EGLDisplay egl_display; /* EGL display for mpv rendering (shared with flutter). */
   EGLContext egl_context; /* Isolated EGL context (non-shared). */
   EGLSurface egl_surface; /* Place holder surface for activating egl context */
@@ -38,6 +39,8 @@ struct _VideoOutput {
 
 G_DEFINE_TYPE(VideoOutput, video_output, G_TYPE_OBJECT)
 
+void PaperPlayReleaseGlxTexture(TextureGL* texture, bool context_current);
+
 static void video_output_dispose(GObject* object) {
   VideoOutput* self = VIDEO_OUTPUT(object);
   self->destroyed = TRUE;
@@ -52,6 +55,21 @@ static void video_output_dispose(GObject* object) {
     fl_texture_registrar_unregister_texture(self->texture_registrar,
                                             FL_TEXTURE(self->texture_gl));
     
+    if (self->glx.context) {
+      {
+        PaperPlayScopedGlxContext current(self->glx);
+        if (current && self->render_context) {
+          mpv_render_context_free(self->render_context);
+        }
+        self->render_context = NULL;
+        PaperPlayReleaseGlxTexture(self->texture_gl, static_cast<bool>(current));
+        g_clear_object(&self->texture_gl);
+      }
+      self->glx.Destroy();
+    }
+  }
+
+  if (self->texture_gl) {
     // Save Flutter's current context before cleanup
     EGLDisplay current_display = eglGetCurrentDisplay();
     EGLContext flutter_context = eglGetCurrentContext();
@@ -118,6 +136,54 @@ static void video_output_init(VideoOutput* self) {
   self->texture_registrar = NULL;
   self->destroyed = FALSE;
   g_mutex_init(&self->mutex);
+}
+
+const PaperPlayGlxContext* PaperPlayVideoGlxContext(VideoOutput* self) {
+  return self->glx.context ? &self->glx : nullptr;
+}
+
+static bool InitGlxVideoOutput(VideoOutput* self) {
+  if (!self->glx.Create()) return false;
+  bool initialized = false;
+  {
+    PaperPlayScopedGlxContext current(self->glx);
+    if (current) {
+      mpv_opengl_init_params init{
+          [](void*, const char* name) -> void* {
+            return reinterpret_cast<void*>(glXGetProcAddress(
+                reinterpret_cast<const GLubyte*>(name)));
+          }, nullptr};
+      mpv_render_param params[] = {
+          {MPV_RENDER_PARAM_API_TYPE, (void*)MPV_RENDER_API_TYPE_OPENGL},
+          {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &init},
+          {MPV_RENDER_PARAM_X11_DISPLAY, self->glx.display},
+          {MPV_RENDER_PARAM_INVALID, nullptr},
+      };
+      if (mpv_render_context_create(&self->render_context, self->handle, params) == 0) {
+        self->texture_gl = texture_gl_new(self);
+        initialized = fl_texture_registrar_register_texture(
+            self->texture_registrar, FL_TEXTURE(self->texture_gl));
+        if (initialized) {
+          mpv_render_context_set_update_callback(
+              self->render_context,
+              [](void* data) {
+                auto* output = static_cast<VideoOutput*>(data);
+                if (!output->destroyed) {
+                  fl_texture_registrar_mark_texture_frame_available(
+                      output->texture_registrar, FL_TEXTURE(output->texture_gl));
+                }
+              }, self);
+        } else {
+          PaperPlayReleaseGlxTexture(self->texture_gl, true);
+          g_clear_object(&self->texture_gl);
+          mpv_render_context_free(self->render_context);
+          self->render_context = nullptr;
+        }
+      }
+    }
+  }
+  if (!initialized) self->glx.Destroy();
+  return initialized;
 }
 
 VideoOutput* video_output_new(FlTextureRegistrar* texture_registrar,
@@ -252,8 +318,12 @@ VideoOutput* video_output_new(FlTextureRegistrar* texture_registrar,
       } else {
         g_printerr("media_kit: VideoOutput: Could not obtain Flutter's EGL config.\n");
       }
+    } else if (g_strcmp0(g_getenv("__GLX_VENDOR_LIBRARY_NAME"), "mesa") == 0 &&
+               InitGlxVideoOutput(self)) {
+      hardware_acceleration_supported = TRUE;
+      g_print("media_kit: VideoOutput: H/W rendering with shared GLX textures.\n");
     } else {
-      g_printerr("media_kit: VideoOutput: EGL display or context is invalid.\n");
+      g_printerr("media_kit: VideoOutput: No compatible EGL or GLX context.\n");
     }
   }
 #ifdef MPV_RENDER_API_TYPE_SW

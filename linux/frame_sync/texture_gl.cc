@@ -11,6 +11,7 @@
 
 #include <epoxy/gl.h>
 #include <epoxy/egl.h>
+#include "glx_context.h"
 
 // EGLImage extension function pointers
 typedef EGLImageKHR (*PFNEGLCREATEIMAGEKHRPROC)(EGLDisplay dpy, EGLContext ctx, EGLenum target, EGLClientBuffer buffer, const EGLint *attrib_list);
@@ -114,16 +115,79 @@ static void texture_gl_dispose(GObject* object) {
   G_OBJECT_CLASS(texture_gl_parent_class)->dispose(object);
 }
 
+void PaperPlayReleaseGlxTexture(TextureGL* self, bool context_current) {
+  if (context_current) {
+    if (self->mpv_texture) glDeleteTextures(1, &self->mpv_texture);
+    if (self->fbo) glDeleteFramebuffers(1, &self->fbo);
+  }
+  self->mpv_texture = 0;
+  self->fbo = 0;
+  self->video_output = nullptr;
+}
+
 static void texture_gl_class_init(TextureGLClass* klass) {
   FL_TEXTURE_GL_CLASS(klass)->populate = texture_gl_populate_texture;
   G_OBJECT_CLASS(klass)->dispose = texture_gl_dispose;
 }
 
 TextureGL* texture_gl_new(VideoOutput* video_output) {
-  init_egl_image_extensions();
+  if (!PaperPlayVideoGlxContext(video_output)) init_egl_image_extensions();
   TextureGL* self = TEXTURE_GL(g_object_new(texture_gl_get_type(), NULL));
   self->video_output = video_output;
   return self;
+}
+
+static void RenderVideoFrame(TextureGL* self, mpv_render_context* render_context,
+                             int required_width, int required_height) {
+  auto* video_output = self->video_output;
+  mpv_opengl_fbo fbo{(gint32)self->fbo, required_width, required_height, 0};
+  int flip_y = 0;
+  mpv_render_param params[] = {
+      {MPV_RENDER_PARAM_OPENGL_FBO, &fbo},
+      {MPV_RENDER_PARAM_FLIP_Y, &flip_y},
+      {MPV_RENDER_PARAM_INVALID, NULL},
+  };
+  const auto handle = paperplay_video_handle(video_output);
+  const auto request = PaperPlayRenderingRequest(handle);
+  mpv_render_frame_info frame{};
+  mpv_render_context_get_info(render_context, {MPV_RENDER_PARAM_NEXT_FRAME_INFO, &frame});
+  mpv_render_context_render(render_context, params);
+  PaperPlayCompleteVideoFrame(handle, request, (int64_t)self,
+    (frame.flags & MPV_RENDER_FRAME_INFO_PRESENT) && !(frame.flags & (MPV_RENDER_FRAME_INFO_REDRAW | MPV_RENDER_FRAME_INFO_REPEAT)));
+}
+
+static bool PopulateGlxTexture(TextureGL* self, const PaperPlayGlxContext& glx,
+                               int width, int height) {
+  const bool resized = !self->mpv_texture || self->current_width != width ||
+                       self->current_height != height;
+  {
+    PaperPlayScopedGlxContext current(glx);
+    if (!current) return false;
+    if (!self->mpv_texture) {
+      glGenFramebuffers(1, &self->fbo);
+      glGenTextures(1, &self->mpv_texture);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, self->fbo);
+    if (resized) {
+      glBindTexture(GL_TEXTURE_2D, self->mpv_texture);
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0,
+                   GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                             GL_TEXTURE_2D, self->mpv_texture, 0);
+      glBindTexture(GL_TEXTURE_2D, 0);
+    }
+    RenderVideoFrame(self, video_output_get_render_context(self->video_output),
+                     width, height);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    // The Flutter context samples this shared texture immediately after return.
+    glFinish();
+  }
+  self->current_width = width;
+  self->current_height = height;
+  if (resized) video_output_notify_texture_update(self->video_output);
+  return true;
 }
 
 gboolean texture_gl_populate_texture(FlTextureGL* texture,
@@ -134,10 +198,22 @@ gboolean texture_gl_populate_texture(FlTextureGL* texture,
                                      GError** error) {
   TextureGL* self = TEXTURE_GL(texture);
   VideoOutput* video_output = self->video_output;
-  
+  if (!video_output) return FALSE;
+
   gint32 required_width = (guint32)video_output_get_width(video_output);
   gint32 required_height = (guint32)video_output_get_height(video_output);
   
+  if (const auto* glx = PaperPlayVideoGlxContext(video_output)) {
+    const int render_width = required_width > 0 ? required_width : 1;
+    const int render_height = required_height > 0 ? required_height : 1;
+    if (!PopulateGlxTexture(self, *glx, render_width, render_height)) return FALSE;
+    *target = GL_TEXTURE_2D;
+    *name = self->mpv_texture;
+    *width = self->current_width;
+    *height = self->current_height;
+    return TRUE;
+  }
+
   if (required_width > 0 && required_height > 0) {
     gboolean first_frame = self->name == 0 || self->fbo == 0 || self->mpv_texture == 0;
     gboolean resize = self->current_width != required_width ||
@@ -241,21 +317,8 @@ gboolean texture_gl_populate_texture(FlTextureGL* texture,
     glBindFramebuffer(GL_FRAMEBUFFER, self->fbo);
     
     // Render mpv frame to mpv's texture
-    mpv_opengl_fbo fbo{(gint32)self->fbo, required_width, required_height, 0};
-    int flip_y = 0;
-    mpv_render_param params[] = {
-        {MPV_RENDER_PARAM_OPENGL_FBO, &fbo},
-        {MPV_RENDER_PARAM_FLIP_Y, &flip_y},
-        {MPV_RENDER_PARAM_INVALID, NULL},
-    };
-    const auto handle = paperplay_video_handle(video_output);
-    const auto request = PaperPlayRenderingRequest(handle);
-    mpv_render_frame_info frame{};
-    mpv_render_context_get_info(render_context, {MPV_RENDER_PARAM_NEXT_FRAME_INFO, &frame});
-    mpv_render_context_render(render_context, params);
-    PaperPlayCompleteVideoFrame(handle, request, (int64_t)self,
-      (frame.flags & MPV_RENDER_FRAME_INFO_PRESENT) && !(frame.flags & (MPV_RENDER_FRAME_INFO_REDRAW | MPV_RENDER_FRAME_INFO_REPEAT)));
-    
+    RenderVideoFrame(self, render_context, required_width, required_height);
+
     // Unbind FBO
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     
