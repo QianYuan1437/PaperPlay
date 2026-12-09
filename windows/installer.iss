@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.1.0"
+  #define AppVersion "1.1.1"
 #endif
 #define AppUserModelId "QianYuan1437.PaperPlay"
 #ifndef SourceDir

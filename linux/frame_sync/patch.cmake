@@ -12,7 +12,3 @@ list(FILTER SOURCES EXCLUDE REGEX "(^|/)(video_output|texture_gl)\\.cc$")
 set_property(TARGET media_kit_video_plugin PROPERTY SOURCES "${SOURCES}")
 target_sources(media_kit_video_plugin PRIVATE "${CMAKE_CURRENT_LIST_DIR}/video_output.cc" "${CMAKE_CURRENT_LIST_DIR}/texture_gl.cc" "${CMAKE_CURRENT_LIST_DIR}/frame_state.cc")
 target_include_directories(media_kit_video_plugin PRIVATE "${MEDIA_KIT_DIR}" "${CMAKE_CURRENT_LIST_DIR}")
-
-# The GLX video context uses XFree for the framebuffer config list.
-pkg_check_modules(PAPERPLAY_X11 REQUIRED IMPORTED_TARGET x11)
-target_link_libraries(media_kit_video_plugin PRIVATE PkgConfig::PAPERPLAY_X11)

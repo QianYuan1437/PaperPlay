@@ -31,11 +31,11 @@ jobs:
       - run: flutter test
       - name: Paused video track restoration stress
         run: xvfb-run -a dbus-run-session -- flutter test integration_test/video_transition_test.dart -d linux --dart-define=SOFTWARE_RENDERING=true --plain-name 'audio-paused never exposes pixels from the previous video'
-      - name: Shared GLX video textures
+      - name: X11 EGL video textures
         run: |
           set -o pipefail
-          xvfb-run -a dbus-run-session -- env __GLX_VENDOR_LIBRARY_NAME=mesa flutter test integration_test/video_transition_test.dart -d linux --plain-name 'resized never exposes pixels from the previous video' 2>&1 | tee /tmp/paperplay-glx.log
-          grep -F 'H/W rendering with shared GLX textures' /tmp/paperplay-glx.log
+          xvfb-run -a dbus-run-session -- env __GLX_VENDOR_LIBRARY_NAME=mesa __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json flutter test integration_test/video_transition_test.dart -d linux --plain-name 'resized never exposes pixels from the previous video' 2>&1 | tee /tmp/paperplay-x11-egl.log
+          grep -F 'H/W rendering with isolated EGL context on X11' /tmp/paperplay-x11-egl.log
       - name: Native tray and foreground audio continuity
         run: |
           mkdir -p artifacts
