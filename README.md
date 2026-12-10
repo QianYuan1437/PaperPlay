@@ -136,7 +136,7 @@ flutter test integration_test/video_switch_surface_test.dart -d windows
 flutter test integration_test/video_transition_test.dart -d windows
 flutter test integration_test/large_resume_test.dart -d windows
 flutter build windows --release
-./tool/package.ps1 -Version 1.1.1
+./tool/package.ps1 -Version 1.1.2
 ```
 
 保留 `windows/` 与 `linux/` 桌面平台；Pages 是独立静态介绍站，不是 Flutter Web。测试视频由 FFmpeg 的 `testsrc2` 与 `sine` 合成，不包含用户订阅内容。
@@ -174,7 +174,7 @@ PaperPlay 与 Valve / Wallpaper Engine 无隶属关系，不分发用户媒体�
 
 ## Ubuntu 24.04 amd64
 
-使用 `sudo apt install ./PaperPlay-1.1.1-ubuntu-24.04-amd64.deb` 安装。tar.gz 用户需安装 libvulkan1、libmpv2、libgtk-3-0t64、libayatana-appindicator3-1、libkeybinder-3.0-0、xdg-desktop-portal 及桌面对应的 portal 后端。支持原生 Steam、Flatpak、Snap 本地订阅目录与手动添加目录。
+使用 `sudo apt install ./PaperPlay-1.1.2-ubuntu-24.04-amd64.deb` 安装。tar.gz 用户需安装 libvulkan1、libmpv2、libgtk-3-0t64、libayatana-appindicator3-1、libkeybinder-3.0-0、xdg-desktop-portal 及桌面对应的 portal 后端。支持原生 Steam、Flatpak、Snap 本地订阅目录与手动添加目录。
 
 Linux 支持纯色及透明窗口，含统一标题栏、八方向缩放和列表边缘透明渐变。GNOME / Wayland 的桌面背景模糊需要 [Blur my Shell](https://extensions.gnome.org/extension/3193/blur-my-shell/)：安装与当前 GNOME 版本匹配的扩展，在扩展的 Applications 中启用应用模糊，并把 PaperPlay（`io.github.qianyuan1437.paperplay`）加入名单；应用内选择「亚克力（桌面扩展）」并调整背景不透明度。未配置扩展时只提供透明，不会假装已启用桌面模糊。GPU 优先读取 Intel/AMD DRM 进程计数，NVIDIA 使用 NVML；驱动仅提供整卡数据时卡片标注「整卡」，不伪装为进程占用。GNOME 托盘需要 Ubuntu AppIndicators 扩展。X11 路径由 CI 验证，Wayland 仍需实机验证。
 

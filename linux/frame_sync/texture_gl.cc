@@ -74,7 +74,8 @@ static void texture_gl_dispose(GObject* object) {
   EGLSurface current_read = eglGetCurrentSurface(EGL_READ);
   
   // Clean up Flutter's texture (in Flutter's context)
-  if (self->name != 0) {
+  if (self->name && current_context != EGL_NO_CONTEXT && video_output &&
+      current_context != video_output_get_egl_context(video_output)) {
     glDeleteTextures(1, &self->name);
     self->name = 0;
   }
@@ -91,8 +92,8 @@ static void texture_gl_dispose(GObject* object) {
     EGLDisplay egl_display = video_output_get_egl_display(video_output);
     EGLContext egl_context = video_output_get_egl_context(video_output);
     
-    if (egl_context != EGL_NO_CONTEXT) {
-      eglMakeCurrent(egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, egl_context);
+    if (egl_context != EGL_NO_CONTEXT &&
+        eglMakeCurrent(egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, egl_context)) {
       
       if (self->mpv_texture != 0) {
         glDeleteTextures(1, &self->mpv_texture);
@@ -104,7 +105,11 @@ static void texture_gl_dispose(GObject* object) {
       }
       
       // Restore previous context
-      eglMakeCurrent(current_display, current_draw, current_read, current_context);
+      if (current_context != EGL_NO_CONTEXT) {
+        eglMakeCurrent(current_display, current_draw, current_read, current_context);
+      } else {
+        eglMakeCurrent(egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+      }
     }
   }
   

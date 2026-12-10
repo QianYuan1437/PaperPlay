@@ -88,9 +88,20 @@ inline void Apply() {
     g_setenv("__VK_LAYER_NV_optimus", "NVIDIA_only", TRUE);
   } else {
     g_setenv("__NV_PRIME_RENDER_OFFLOAD", "0", TRUE);
-    g_unsetenv("__GLX_VENDOR_LIBRARY_NAME");
     g_unsetenv("__VK_LAYER_NV_optimus");
-    g_unsetenv("__EGL_VENDOR_LIBRARY_FILENAMES");
+    // DRI_PRIME selects a GPU within Mesa. On a display driven by NVIDIA,
+    // GLVND also needs to route GLX and EGL to Mesa before GTK creates a context.
+    g_setenv("__GLX_VENDOR_LIBRARY_NAME", "mesa", TRUE);
+    const char* mesa_egl_manifests[] = {
+        "/etc/glvnd/egl_vendor.d/50_mesa.json",
+        "/usr/share/glvnd/egl_vendor.d/50_mesa.json",
+    };
+    for (const char* manifest : mesa_egl_manifests) {
+      if (g_file_test(manifest, G_FILE_TEST_IS_REGULAR)) {
+        g_setenv("__EGL_VENDOR_LIBRARY_FILENAMES", manifest, TRUE);
+        break;
+      }
+    }
   }
   Active() = policy;
 }

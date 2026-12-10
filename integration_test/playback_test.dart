@@ -53,7 +53,10 @@ void main() {
       final app = AppState(
         LibraryStore(File(p.join(temporary.path, 'library.json'))),
         playback,
-        updates: UpdateService(fetch: () async => {'tag_name': 'v1.1.2'}),
+        updates: UpdateService(
+          currentVersion: '1.1.0',
+          fetch: () async => {'tag_name': 'v1.1.1'},
+        ),
       );
       await app.initialize();
       app.autoScan = false;
@@ -421,7 +424,7 @@ void main() {
       expect(app.blurPreviews, isTrue);
       await tester.tap(find.byKey(const ValueKey('sidebar-version')));
       await tester.pumpAndSettle();
-      expect(find.text('发现新版本 v1.1.2'), findsOneWidget);
+      expect(find.text('发现新版本 v1.1.1'), findsOneWidget);
       expect(find.text('查看并下载更新'), findsOneWidget);
       await tester.ensureVisible(find.text('关于 PaperPlay'));
       await tester.pumpAndSettle();
@@ -527,17 +530,18 @@ void main() {
       expect(saved['previewCacheMiB'], 32);
       expect(saved['reduceMotion'], isTrue);
       expect(saved['suspendVideoInBackground'], isTrue);
-      // Missing items are skipped with bounded retries, including repeat-one.
+      // A missing selection must never substitute a different file.
       final missing = MediaEntry(
         path: p.join(temporary.path, 'missing.mp4'),
         title: 'Missing',
         source: MediaSource.local,
       );
       await playback.play([missing, first]);
-      expect(playback.index, 1);
+      expect(playback.index, 0);
+      expect(playback.playing, isFalse);
       await playback.play([missing]);
       expect(playback.playing, isFalse);
-      expect(playback.error, contains('均不可用'));
+      expect(playback.error, contains('文件已移动或不可用'));
       await tester.pumpWidget(const SizedBox.shrink());
       await desktop.dispose();
       await playback.shutdown();
