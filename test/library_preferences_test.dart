@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:paperplay/services/steam_scanner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
@@ -85,8 +86,42 @@ class _Store extends LibraryStore {
   }
 }
 
+class _IsolatedScanner extends SteamScanner {
+  _IsolatedScanner(this.root);
+  final String root;
+  @override
+  Future<List<String>> discoverRoots(List<String> manual) async => [root];
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'rescanning removes an unsubscribed missing file without scanning host Steam',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('paperplay-scan-');
+      final itemDir = Directory('${dir.path}/123');
+      await itemDir.create();
+      final file = File('${itemDir.path}/sample.mp4');
+      await file.writeAsBytes([0]);
+      await File('${itemDir.path}/project.json').writeAsString(
+        '{"type":"video","file":"sample.mp4","title":"Synthetic"}',
+      );
+      final playback = _Playback();
+      final app = AppState(
+        _Store({'performanceEnabled': false}),
+        playback,
+        scanner: _IsolatedScanner(dir.path),
+      );
+      await app.initialize();
+      await app.scan();
+      expect(app.subscriptions, hasLength(1));
+      await file.delete();
+      await app.scan();
+      expect(app.subscriptions, isEmpty);
+      app.dispose();
+      await dir.delete(recursive: true);
+    },
+  );
   testWidgets(
     'library sort, import menu, global audio, cover blur and scroll gutter',
     (tester) async {
@@ -137,7 +172,7 @@ void main() {
       );
       await mount();
       await tester.pumpAndSettle();
-      expect(find.text('最近修改'), findsOneWidget);
+      expect(find.byTooltip('最近修改'), findsOneWidget);
       expect(
         tester
             .widgetList<MediaArt>(find.byType(MediaArt))

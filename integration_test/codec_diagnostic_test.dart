@@ -126,13 +126,9 @@ void main() {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 800)),
     );
-    expect(playback.index, 1);
-    expect(
-      playback.error,
-      isNull,
-      reason:
-          'Skipping a missing file must not mark the next valid file as failed',
-    );
+    expect(playback.index, 0);
+    expect(playback.playing, isFalse);
+    expect(playback.error, isNotNull);
     playback.setMode(PlayMode.sequential);
     await playback.play([
       MediaEntry(path: file.path, title: 'First', source: MediaSource.local),

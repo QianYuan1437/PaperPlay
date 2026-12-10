@@ -49,32 +49,6 @@ class _AppShellState extends State<AppShell> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ListenableBuilder(
-                listenable: app.playback,
-                builder: (context, _) => Row(
-                  key: const ValueKey('player-toolbar'),
-                  children: [
-                    Expanded(
-                      child: Text(
-                        app.playback.current?.title ?? '选择视频开始播放',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    OutlinedButton.icon(
-                      onPressed: widget.desktop.hide,
-                      icon: const Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 18,
-                      ),
-                      label: const Text('收起到托盘'),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
               Expanded(child: PlayerView(playback: app.playback, fill: true)),
             ],
           ),
@@ -99,22 +73,40 @@ class _AppShellState extends State<AppShell> {
               height: 38,
               child: Row(
                 children: [
+                  const SizedBox(width: 88),
                   Expanded(
                     child: DragToMoveArea(
                       child: Padding(
-                        padding: const EdgeInsets.only(left: 20),
-                        child: Row(
-                          children: [
-                            BrandIcon(playback: app.playback, size: 23),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'PaperPlay',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: ListenableBuilder(
+                          listenable: app.playback,
+                          builder: (context, _) => Container(
+                            key: index == 3
+                                ? const ValueKey('player-toolbar')
+                                : null,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: index != 3
+                                ? null
+                                : BoxDecoration(
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: colors.outlineVariant,
+                                    ),
+                                  ),
+                            child: Text(
+                              index == 3
+                                  ? (app.playback.current?.title ?? '选择视频开始播放')
+                                  : '',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -176,22 +168,17 @@ class _AppShellState extends State<AppShell> {
                     width: 88,
                     child: Column(
                       children: [
-                        if (MediaQuery.sizeOf(context).height >= 760) ...[
-                          const SizedBox(height: 24),
-                          BrandIcon(playback: app.playback, size: 44),
-                          const SizedBox(height: 7),
-                          Text(
-                            'PAPERPLAY',
-                            style: TextStyle(
-                              fontSize: 10,
-                              letterSpacing: 1.5,
-                              color: colors.primary,
-                              fontWeight: FontWeight.w800,
-                            ),
+                        const SizedBox(height: 8),
+                        BrandIcon(playback: app.playback, size: 32),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'PaperPlay',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
                           ),
-                          const SizedBox(height: 28),
-                        ] else
-                          const SizedBox(height: 8),
+                        ),
+                        const SizedBox(height: 8),
                         Expanded(
                           child: SingleChildScrollView(
                             child: SizedBox(
@@ -319,7 +306,12 @@ class _AppShellState extends State<AppShell> {
             PlaybackBar(
               app: app,
               openPlayer: () => go(3),
-              showTimeline: index != 3,
+              onFullscreen: () {
+                go(3);
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => app.playback.onToggleFullscreen?.call(),
+                );
+              },
             ),
           ],
         ),

@@ -42,6 +42,11 @@ class DesktopService with WindowListener, TrayListener, WidgetsBindingObserver {
   }
 
   Future<void> initialize() async {
+    PerformanceMonitor.channel.setMethodCallHandler((call) async {
+      if (call.method == 'audioDeviceChanged' && !_disposed && !_quitting) {
+        await app.playback.pauseForDeviceChange();
+      }
+    });
     windowManager.addListener(this);
     WidgetsBinding.instance.addObserver(this);
     app.addListener(_onSettingsChanged);
@@ -157,6 +162,7 @@ class DesktopService with WindowListener, TrayListener, WidgetsBindingObserver {
 
   Future<void> dispose() async {
     _disposed = true;
+    PerformanceMonitor.channel.setMethodCallHandler(null);
     _syncDisplaySleep();
     app.stopPerformance();
     _appearance.disposed = true;

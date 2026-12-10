@@ -53,7 +53,7 @@ void main() {
       final app = AppState(
         LibraryStore(File(p.join(temporary.path, 'library.json'))),
         playback,
-        updates: UpdateService(fetch: () async => {'tag_name': 'v1.1.1'}),
+        updates: UpdateService(fetch: () async => {'tag_name': 'v1.1.2'}),
       );
       await app.initialize();
       app.autoScan = false;
@@ -194,9 +194,9 @@ void main() {
             );
             expect(
               outsideTimeline,
-              findsNothing,
+              findsOneWidget,
               reason:
-                  'The video page must not duplicate its in-picture timeline',
+                  'Video and audio modes must retain the same global timeline',
             );
             await playback.setAudioOnly(true);
             await tester.pumpAndSettle();
@@ -207,7 +207,14 @@ void main() {
             );
             await playback.setAudioOnly(false);
             await tester.pumpAndSettle();
-            expect(outsideTimeline, findsNothing);
+            expect(outsideTimeline, findsOneWidget);
+            expect(
+              find.descendant(
+                of: find.byType(PlayerView),
+                matching: find.byType(PlaybackTimeline),
+              ),
+              findsNothing,
+            );
           }
           final globalAudio = find.byKey(const ValueKey('global-audio-toggle'));
           expect(globalAudio, findsOneWidget);
@@ -399,7 +406,7 @@ void main() {
       expect(playback.playing, isFalse);
       await tester.tap(find.text('本地媒体').first);
       await tester.pumpAndSettle();
-      expect(find.byType(BlurToggle), findsNWidgets(2));
+      expect(find.byType(BlurToggle), findsOneWidget);
       await tester.tap(find.byType(BlurToggle).last);
       await tester.pumpAndSettle();
       for (final toggle in find.byType(BlurToggle).evaluate()) {
@@ -414,7 +421,7 @@ void main() {
       expect(app.blurPreviews, isTrue);
       await tester.tap(find.byKey(const ValueKey('sidebar-version')));
       await tester.pumpAndSettle();
-      expect(find.text('发现新版本 v1.1.1'), findsOneWidget);
+      expect(find.text('发现新版本 v1.1.2'), findsOneWidget);
       expect(find.text('查看并下载更新'), findsOneWidget);
       await tester.ensureVisible(find.text('关于 PaperPlay'));
       await tester.pumpAndSettle();

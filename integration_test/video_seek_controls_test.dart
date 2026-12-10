@@ -43,6 +43,12 @@ void main() {
     await mouse.addPointer(location: Offset.zero);
     await mouse.moveTo(tester.getCenter(find.byType(Video)));
     await tester.pumpAndSettle();
+    expect(find.byType(PlaybackTimeline), findsNothing);
+    final videoState = tester.state<VideoState>(find.byType(Video));
+    await videoState.enterFullscreen();
+    await tester.pumpAndSettle();
+    await mouse.moveTo(tester.getCenter(find.byType(Video)));
+    await tester.pumpAndSettle();
     final stockBar = find.byType(MaterialDesktopSeekBar);
     final slider = stockBar.evaluate().isNotEmpty
         ? stockBar
@@ -129,11 +135,6 @@ void main() {
     );
     expect(playback.playing, isTrue);
     await playback.toggle();
-    final videoState = tester.state<VideoState>(find.byType(Video));
-    await videoState.enterFullscreen();
-    await tester.pumpAndSettle();
-    await mouse.moveTo(tester.getCenter(find.byType(Video)));
-    await tester.pumpAndSettle();
     final fullscreenSlider = find.descendant(
       of: find.byType(PlaybackTimeline),
       matching: find.byType(Slider),

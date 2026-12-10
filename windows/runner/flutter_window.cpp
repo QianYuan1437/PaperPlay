@@ -97,6 +97,9 @@ bool FlutterWindow::OnCreate() {
     process_metrics_->Sample(GetHandle(), reset && *reset, std::move(result));
   });
 
+  audio_devices_ = new AudioDeviceMonitor(GetHandle());
+  audio_devices_->Start();
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
   });
@@ -110,6 +113,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  if (audio_devices_) { audio_devices_->Stop(); audio_devices_->Release(); audio_devices_ = nullptr; }
   process_metrics_.reset();
   metrics_channel_.reset();
   paperplay::ClearWindowIdentity(GetHandle());
@@ -124,6 +128,10 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == AudioDeviceMonitor::kChanged) {
+    if (metrics_channel_) metrics_channel_->InvokeMethod("audioDeviceChanged", nullptr);
+    return 0;
+  }
   if (message == ProcessMetrics::kReady) {
     if (process_metrics_) process_metrics_->Complete();
     return 0;

@@ -5,9 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 import '../app_state.dart';
 import '../models/media_entry.dart';
-import '../models/library_sort.dart';
 import 'widgets.dart';
-import 'blur_toggle.dart';
 
 Future<void> importFiles(AppState app, {bool folder = false}) async {
   try {
@@ -138,138 +136,175 @@ class _LibraryPageState extends State<LibraryPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: search,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: '搜索名称、标签或路径',
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: search.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: '清空搜索',
-                            onPressed: () => setState(search.clear),
-                            icon: const Icon(Icons.close_rounded),
+          LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(
+                width: constraints.maxWidth.clamp(
+                  wallpaper ? 760.0 : 940.0,
+                  double.infinity,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: search,
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          hintText: '搜索',
+                          prefixIcon: Icon(Icons.search_rounded),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (!wallpaper)
+                      ImportMenu(app: app)
+                    else
+                      IconButton.outlined(
+                        style: IconButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              if (!wallpaper)
-                ImportMenu(app: app)
-              else
-                FilledButton.icon(
-                  onPressed: app.busy
-                      ? null
-                      : wallpaper
-                      ? app.scan
-                      : () => importFiles(app),
-                  icon: Icon(
-                    wallpaper ? Icons.refresh_rounded : Icons.add_rounded,
-                    size: 18,
-                  ),
-                  label: Text(
-                    wallpaper ? (app.busy ? '扫描中…' : '扫描订阅') : '导入文件',
-                  ),
-                ),
-              const SizedBox(width: 10),
-              FilterChip(
-                label: const Text('我的收藏'),
-                avatar: const Icon(Icons.favorite_border_rounded, size: 16),
-                selected: favoritesOnly,
-                onSelected: (v) => setState(() => favoritesOnly = v),
-              ),
-              const SizedBox(width: 12),
-              RoundedSelect(
-                value: sort,
-                options: librarySortOptions,
-                onSelected: (v) {
-                  setState(() => sort = v);
-                  if (wallpaper) {
-                    app.subscriptionSort = v;
-                    app.changed();
-                  }
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              BlurToggle(app: app),
-              Text(
-                '${filtered.length} 个媒体${chosen.isEmpty ? '' : ' · 已选 ${chosen.length} 项'}',
-                style: const TextStyle(fontSize: 12),
-              ),
-              OutlinedButton(
-                onPressed: filtered.isEmpty
-                    ? null
-                    : () => setState(() {
-                        if (chosen.length == filtered.length) {
-                          selected.clear();
-                        } else {
-                          selected.addAll(filtered.map((e) => e.id));
+                        ),
+                        tooltip: '扫描订阅',
+                        onPressed: app.busy ? null : app.scan,
+                        icon: const Icon(Icons.refresh_rounded),
+                      ),
+                    const SizedBox(width: 6),
+                    IconButton.outlined(
+                      style: IconButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      tooltip: '我的收藏',
+                      isSelected: favoritesOnly,
+                      onPressed: () =>
+                          setState(() => favoritesOnly = !favoritesOnly),
+                      icon: Icon(
+                        favoritesOnly
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    ToggleButtons(
+                      borderRadius: BorderRadius.circular(10),
+                      constraints: const BoxConstraints(
+                        minWidth: 30,
+                        minHeight: 32,
+                      ),
+                      isSelected: [
+                        'recent',
+                        'title',
+                        'size',
+                      ].map((v) => sort == v).toList(),
+                      onPressed: (i) {
+                        final v = ['recent', 'title', 'size'][i];
+                        setState(() => sort = v);
+                        if (wallpaper) {
+                          app.subscriptionSort = v;
+                          app.changed();
                         }
-                      }),
-                child: Text(
-                  chosen.length == filtered.length && filtered.isNotEmpty
-                      ? '取消选择'
-                      : '全选',
-                ),
-              ),
-              FilledButton.tonalIcon(
-                onPressed: actionItems.isEmpty
-                    ? null
-                    : () {
-                        app.playback.play(actionItems);
-                        widget.openPlayer();
                       },
-                icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                label: Text(chosen.isEmpty ? '播放全部' : '播放所选'),
-              ),
-              if (wallpaper)
-                OutlinedButton.icon(
-                  onPressed: actionItems.isEmpty
-                      ? null
-                      : () => app.playback.play(actionItems, asAudio: true),
-                  icon: const Icon(Icons.headphones_rounded, size: 18),
-                  label: const Text('只听声音'),
+                      children: const [
+                        Tooltip(
+                          message: '最近修改',
+                          child: Icon(Icons.schedule_rounded, size: 18),
+                        ),
+                        Tooltip(message: '名称排序', child: Text('A')),
+                        Tooltip(
+                          message: '文件大小',
+                          child: Icon(
+                            Icons.insert_drive_file_outlined,
+                            size: 18,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton.outlined(
+                      style: IconButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      tooltip: '全选',
+                      onPressed: filtered.isEmpty
+                          ? null
+                          : () => setState(() {
+                              if (chosen.length == filtered.length) {
+                                selected.clear();
+                              } else {
+                                selected.addAll(filtered.map((e) => e.id));
+                              }
+                            }),
+                      icon: Icon(
+                        chosen.length == filtered.length && filtered.isNotEmpty
+                            ? Icons.check_box_rounded
+                            : Icons.check_box_outline_blank_rounded,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    FilledButton.tonalIcon(
+                      onPressed: actionItems.isEmpty
+                          ? null
+                          : () {
+                              app.playback.play(actionItems);
+                              widget.openPlayer();
+                            },
+                      icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                      label: Text(chosen.isEmpty ? '播放全部' : '播放所选'),
+                    ),
+                    const SizedBox(width: 6),
+                    OutlinedButton.icon(
+                      onPressed: actionItems.isEmpty
+                          ? null
+                          : () {
+                              app.playback.enqueue(actionItems);
+                              _toast('已加入播放队列');
+                            },
+                      icon: const Icon(Icons.playlist_add_rounded, size: 18),
+                      label: const Text('加入队列'),
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton.outlined(
+                      style: IconButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      tooltip: '保存为列表',
+                      onPressed: actionItems.isEmpty
+                          ? null
+                          : () => _save(actionItems),
+                      icon: const Icon(Icons.playlist_add_check_rounded),
+                    ),
+                    if (!wallpaper)
+                      RoundedSelect(
+                        value: kind,
+                        options: const {
+                          'all': '全部类型',
+                          'video': '视频',
+                          'audio': '音频',
+                        },
+                        onSelected: (v) => setState(() => kind = v),
+                      ),
+                    if (chosen.isNotEmpty)
+                      IconButton.outlined(
+                        style: IconButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        tooltip: '移出媒体库',
+                        onPressed: () => _forget(chosen),
+                        icon: const Icon(Icons.remove_circle_outline_rounded),
+                      ),
+                  ],
                 ),
-              OutlinedButton.icon(
-                onPressed: actionItems.isEmpty
-                    ? null
-                    : () {
-                        app.playback.enqueue(actionItems);
-                        _toast('已加入播放队列');
-                      },
-                icon: const Icon(Icons.playlist_add_rounded, size: 18),
-                label: const Text('加入队列'),
               ),
-              OutlinedButton(
-                onPressed: actionItems.isEmpty
-                    ? null
-                    : () => _save(actionItems),
-                child: const Text('保存为列表'),
-              ),
-              if (!wallpaper) ...[
-                RoundedSelect(
-                  value: kind,
-                  options: const {'all': '全部类型', 'video': '视频', 'audio': '音频'},
-                  onSelected: (v) => setState(() => kind = v),
-                ),
-              ],
-              if (chosen.isNotEmpty)
-                OutlinedButton(
-                  onPressed: () => _forget(chosen),
-                  child: const Text('移出媒体库'),
-                ),
-            ],
+            ),
           ),
           const SizedBox(height: 14),
           Expanded(

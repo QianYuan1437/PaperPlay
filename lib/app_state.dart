@@ -19,9 +19,11 @@ class AppState extends ChangeNotifier {
   AppState(
     this.store,
     this.playback, {
+    SteamScanner? scanner,
     UpdateService? updates,
     PerformanceMonitor? performance,
-  }) : updates = updates ?? UpdateService(),
+  }) : scanner = scanner ?? SteamScanner(),
+       updates = updates ?? UpdateService(),
        performance = performance ?? PerformanceMonitor() {
     playback.onPersist = persist;
   }
@@ -32,7 +34,7 @@ class AppState extends ChangeNotifier {
   bool _initialized = false;
   final LibraryStore store;
   final PlaybackController playback;
-  final SteamScanner scanner = SteamScanner();
+  final SteamScanner scanner;
   List<MediaEntry> subscriptions = [];
   List<MediaEntry> local = [];
   List<String> manualRoots = [];
@@ -266,7 +268,12 @@ class AppState extends ChangeNotifier {
       final result = await scanner.scan(detectedRoots);
       warnings = result.warnings;
       // Retain cached items from temporarily disconnected libraries or failed reads.
-      final byId = {for (final e in subscriptions) e.id: e};
+      final byId = {
+        for (final e in subscriptions)
+          if (!detectedRoots.any((root) => p.isWithin(root, e.path)) ||
+              await File(e.path).exists())
+            e.id: e,
+      };
       for (final e in result.items) {
         byId[e.id] = e;
       }

@@ -58,6 +58,12 @@ class _Playback extends ChangeNotifier implements PlaybackController {
   MediaEntry? get current => queue.isEmpty ? null : queue[index];
   @override
   Future<void> setBackgroundVideoSuppressed(bool value) async {}
+  @override
+  Future<void> pauseForDeviceChange() async {
+    playing = false;
+    notifyListeners();
+  }
+
   void update() => notifyListeners();
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -139,6 +145,20 @@ void main() {
     }
     expect(tips.every((tip) => !tip.contains('私密')), isTrue);
     expect(captions, everyElement('PaperPlay'));
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      'paperplay/metrics',
+      const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('audioDeviceChanged'),
+      ),
+      (_) {},
+    );
+    await tester.pump();
+    expect(
+      playback.playing,
+      isFalse,
+      reason: 'Native device notifications must pause background playback',
+    );
+
     if (Platform.isLinux) expect(tips, isEmpty);
     await app.save();
     await desktop.dispose();

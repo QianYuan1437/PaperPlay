@@ -104,65 +104,71 @@ class _PlayerViewState extends State<PlayerView> {
                         wakelock: false,
                         pauseUponEnteringBackgroundMode: false,
                         resumeUponEnteringForegroundMode: false,
-                        controls: (state) => Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            if (!playback.videoReady)
-                              const Positioned.fill(
-                                child: IgnorePointer(
-                                  child: ColoredBox(
-                                    key: ValueKey('video-transition-cover'),
-                                    color: Colors.black,
+                        controls: (state) {
+                          playback.onToggleFullscreen = state.toggleFullscreen;
+                          return Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (!playback.videoReady)
+                                const Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: ColoredBox(
+                                      key: ValueKey('video-transition-cover'),
+                                      color: Colors.black,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            if (blur)
-                              Positioned.fill(
-                                child: IgnorePointer(
-                                  child: ClipRect(
-                                    child: BackdropFilter(
-                                      filter: ui.ImageFilter.blur(
-                                        sigmaX: 18,
-                                        sigmaY: 18,
-                                      ),
-                                      child: const ColoredBox(
-                                        color: Color(0x18000000),
+                              if (blur)
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: ClipRect(
+                                      child: BackdropFilter(
+                                        filter: ui.ImageFilter.blur(
+                                          sigmaX: 18,
+                                          sigmaY: 18,
+                                        ),
+                                        child: const ColoredBox(
+                                          color: Color(0x18000000),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            if (!playback.mediaLoaded && !playback.opening)
-                              Positioned.fill(
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    MediaArt(entry: item, radius: 0),
-                                    Center(
-                                      child: FilledButton.icon(
-                                        key: const ValueKey(
-                                          'load-restored-video',
-                                        ),
-                                        onPressed: playback.opening
-                                            ? null
-                                            : playback.toggle,
-                                        icon: Icon(
-                                          playback.opening
-                                              ? Icons.hourglass_top_rounded
-                                              : Icons.play_arrow_rounded,
-                                        ),
-                                        label: Text(
-                                          playback.opening ? '加载中…' : '播放',
+                              if (!playback.mediaLoaded && !playback.opening)
+                                Positioned.fill(
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      MediaArt(entry: item, radius: 0),
+                                      Center(
+                                        child: FilledButton.icon(
+                                          key: const ValueKey(
+                                            'load-restored-video',
+                                          ),
+                                          onPressed: playback.opening
+                                              ? null
+                                              : playback.toggle,
+                                          icon: Icon(
+                                            playback.opening
+                                                ? Icons.hourglass_top_rounded
+                                                : Icons.play_arrow_rounded,
+                                          ),
+                                          label: Text(
+                                            playback.opening ? '加载中…' : '播放',
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
+                                )
+                              else
+                                _VideoControls(
+                                  playback: playback,
+                                  state: state,
                                 ),
-                              )
-                            else
-                              _VideoControls(playback: playback, state: state),
-                          ],
-                        ),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   IgnorePointer(
@@ -330,24 +336,25 @@ class _VideoControls extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Theme(
-                  data: Theme.of(context).copyWith(
-                    textTheme: Theme.of(
-                      context,
-                    ).textTheme.apply(bodyColor: Colors.white),
-                  ),
-                  child: PlaybackTimeline(
-                    key: ValueKey(
-                      'video-timeline-${playback.current?.id}-${playback.index}',
+                if (state.isFullscreen())
+                  Theme(
+                    data: Theme.of(context).copyWith(
+                      textTheme: Theme.of(
+                        context,
+                      ).textTheme.apply(bodyColor: Colors.white),
                     ),
-                    height: 40,
-                    positionStream: playback.player.stream.position,
-                    durationStream: playback.player.stream.duration,
-                    initialPosition: playback.player.state.position,
-                    initialDuration: playback.player.state.duration,
-                    onSeek: playback.seek,
+                    child: PlaybackTimeline(
+                      key: ValueKey(
+                        'video-timeline-${playback.current?.id}-${playback.index}',
+                      ),
+                      height: 40,
+                      positionStream: playback.player.stream.position,
+                      durationStream: playback.player.stream.duration,
+                      initialPosition: playback.player.state.position,
+                      initialDuration: playback.player.state.duration,
+                      onSeek: playback.seek,
+                    ),
                   ),
-                ),
                 SizedBox(
                   height: 40,
                   child: Row(children: controls.bottomButtonBar),
@@ -376,10 +383,12 @@ class PlaybackBar extends StatelessWidget {
     required this.app,
     required this.openPlayer,
     this.showTimeline = true,
+    this.onFullscreen,
   });
   final AppState app;
   final VoidCallback openPlayer;
   final bool showTimeline;
+  final VoidCallback? onFullscreen;
   @override
   Widget build(BuildContext context) {
     final playback = app.playback;
@@ -410,22 +419,6 @@ class PlaybackBar extends StatelessWidget {
                 stream: playback.player.stream.tracks,
                 initialData: playback.player.state.tracks,
                 builder: (context, parameters) {
-                  final hasVideo =
-                      parameters.data?.video.any(
-                        (track) => track.id != 'auto' && track.id != 'no',
-                      ) ==
-                      true;
-                  final hasAudio =
-                      parameters.data?.audio.any(
-                        (track) => track.id != 'auto' && track.id != 'no',
-                      ) ==
-                      true;
-                  final show =
-                      showTimeline ||
-                      playback.audioOnly ||
-                      item?.isAudio == true ||
-                      (!hasVideo && hasAudio);
-                  if (!show) return const SizedBox.shrink();
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -437,6 +430,19 @@ class PlaybackBar extends StatelessWidget {
                         initialPosition: playback.player.state.position,
                         initialDuration: playback.player.state.duration,
                         onSeek: playback.seek,
+                        beforeDuration:
+                            onFullscreen == null ||
+                                playback.audioOnly ||
+                                item == null ||
+                                item.isAudio
+                            ? null
+                            : IconButton(
+                                tooltip: '全屏',
+                                padding: EdgeInsets.zero,
+                                iconSize: 18,
+                                onPressed: onFullscreen,
+                                icon: const Icon(Icons.fullscreen_rounded),
+                              ),
                       ),
                       const SizedBox(height: 8),
                     ],

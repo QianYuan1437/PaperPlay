@@ -72,6 +72,7 @@ class PlaybackController extends ChangeNotifier {
     configuration: const PlayerConfiguration(title: 'PaperPlay'),
   );
   late final VideoController video;
+  VoidCallback? onToggleFullscreen;
   VideoFrameFence? _frames;
   bool get videoReady => _frames?.ready ?? false;
 
@@ -231,6 +232,7 @@ class PlaybackController extends ChangeNotifier {
   Future<void> play(List<MediaEntry> items, {int start = 0, bool? asAudio}) =>
       _serial(() async {
         if (items.isEmpty) return;
+        _devicePauseRequested = false;
         queue
           ..clear()
           ..addAll(items);
@@ -255,7 +257,7 @@ class PlaybackController extends ChangeNotifier {
     notifyListeners();
     try {
       // A broken/moved file cannot cause an endless repeat-one retry loop.
-      for (var attempt = 0; attempt < queue.length; attempt++) {
+      {
         final item = current!;
         if (await File(item.path).exists()) {
           // A skipped missing entry must not leave its error on the next file.
@@ -273,6 +275,11 @@ class PlaybackController extends ChangeNotifier {
             await player.stop();
             await player.setVideoTrack(VideoTrack.auto());
           }
+          await player.setPlaylistMode(
+            mode == PlayMode.repeatOne
+                ? PlaylistMode.single
+                : PlaylistMode.none,
+          );
           await player.open(
             Media(item.path, start: progress.start(item.id)),
             play: false,
@@ -304,21 +311,21 @@ class PlaybackController extends ChangeNotifier {
             _resumeAfterSuppression = true;
             await _applyVideoPolicy();
           } else {
-            await player.play();
+            if (!_devicePauseRequested) await player.play();
           }
           return;
         }
         error = '文件已移动或不可用：${item.title}';
-        index = (index + 1) % queue.length;
+        await player.stop();
+        return;
       }
-      await player.stop();
-      error = '队列中的文件均不可用，请重新扫描或导入';
     } finally {
       _opening = false;
     }
   }
 
   Future<void> toggle() => _serial(() async {
+    _devicePauseRequested = false;
     if (current == null) return;
     if (!_loaded) {
       await _open();
@@ -378,7 +385,21 @@ class PlaybackController extends ChangeNotifier {
     });
   }
 
+  bool _devicePauseRequested = false;
+  Future<void> pauseForDeviceChange() async {
+    if (_closing) return;
+    _devicePauseRequested = true;
+    _resumeAfterSuppression = false;
+    await player.pause();
+    await _serial(() async {
+      await player.pause();
+      captureProgress();
+      _changed();
+    });
+  }
+
   Future<void> next({bool manual = true}) => _serial(() async {
+    if (manual) _devicePauseRequested = false;
     final next = nextIndex(
       current: index,
       length: queue.length,
@@ -399,6 +420,7 @@ class PlaybackController extends ChangeNotifier {
   });
 
   Future<void> previous() => _serial(() async {
+    _devicePauseRequested = false;
     if (queue.isEmpty) return;
     var target = -1;
     while (_history.isNotEmpty && target == -1) {
@@ -483,12 +505,19 @@ class PlaybackController extends ChangeNotifier {
     }
     if (_resumeAfterSuppression) {
       _resumeAfterSuppression = false;
-      await player.play();
+      if (!_devicePauseRequested) await player.play();
     }
   }
 
   void setMode(PlayMode value) {
     mode = value;
+    unawaited(
+      _serial(
+        () => player.setPlaylistMode(
+          mode == PlayMode.repeatOne ? PlaylistMode.single : PlaylistMode.none,
+        ),
+      ),
+    );
     _changed();
   }
 

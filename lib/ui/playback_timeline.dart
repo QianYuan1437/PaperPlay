@@ -13,11 +13,13 @@ class PlaybackTimeline extends StatefulWidget {
     required this.initialDuration,
     required this.onSeek,
     this.height = 24,
+    this.beforeDuration,
   });
   final Stream<Duration> positionStream, durationStream;
   final Duration initialPosition, initialDuration;
   final ValueChanged<Duration> onSeek;
   final double height;
+  final Widget? beforeDuration;
   @override
   State<PlaybackTimeline> createState() => _PlaybackTimelineState();
 }
@@ -129,6 +131,7 @@ class _PlaybackTimelineState extends State<PlaybackTimeline> {
                 ),
               ),
             ),
+            if (widget.beforeDuration != null) widget.beforeDuration!,
             SizedBox(
               width: timeWidth,
               child: Text(
