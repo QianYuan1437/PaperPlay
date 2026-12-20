@@ -67,111 +67,90 @@ class _AppShellState extends State<AppShell> {
           showAbout: settingsVisit > 0,
         ),
       };
+      final titleBar = SizedBox(
+        height: 38,
+        child: Row(
+          children: [
+            Expanded(
+              child: DragToMoveArea(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: ListenableBuilder(
+                    listenable: app.playback,
+                    builder: (context, _) => Container(
+                      key: index == 3 ? const ValueKey('player-toolbar') : null,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: index != 3
+                          ? null
+                          : BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: colors.outlineVariant),
+                            ),
+                      child: MediaTitle(
+                        hasMedia: index == 3 && app.playback.current != null,
+                        child: Text(
+                          index == 3
+                              ? (app.playback.current?.title ?? '选择视频开始播放')
+                              : '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4, right: 8),
+              child: ListenableBuilder(
+                listenable: app.playback,
+                builder: (context, _) => RepaintBoundary(
+                  child: FilterChip(
+                    key: const ValueKey('global-audio-toggle'),
+                    showCheckmark: false,
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 3),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    label: const Text('纯音频'),
+                    selected: app.playback.audioOnly,
+                    avatar: const Icon(Icons.headphones_rounded, size: 16),
+                    onSelected: app.playback.setAudioOnly,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: BlurToggle(app: app),
+            ),
+            IconButton(
+              tooltip: '收起到托盘',
+              iconSize: 18,
+              onPressed: widget.desktop.hide,
+              icon: const Icon(Icons.expand_more_rounded),
+            ),
+            SizedBox(
+              width: 138,
+              child: WindowCaption(
+                brightness: Theme.of(context).brightness,
+                backgroundColor: Colors.transparent,
+              ),
+            ),
+          ],
+        ),
+      );
       final shell = Scaffold(
         body: Column(
           children: [
-            SizedBox(
-              height: 38,
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 88,
-                    child: Center(
-                      child: BrandIcon(playback: app.playback, size: 32),
-                    ),
-                  ),
-                  Expanded(
-                    child: DragToMoveArea(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: ListenableBuilder(
-                          listenable: app.playback,
-                          builder: (context, _) => Container(
-                            key: index == 3
-                                ? const ValueKey('player-toolbar')
-                                : null,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: index != 3
-                                ? null
-                                : BoxDecoration(
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                      color: colors.outlineVariant,
-                                    ),
-                                  ),
-                            child: MediaTitle(
-                              hasMedia:
-                                  index == 3 && app.playback.current != null,
-                              child: Text(
-                                index == 3
-                                    ? (app.playback.current?.title ??
-                                          '选择视频开始播放')
-                                    : '',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4, right: 8),
-                    child: ListenableBuilder(
-                      listenable: app.playback,
-                      builder: (context, _) => RepaintBoundary(
-                        child: FilterChip(
-                          key: const ValueKey('global-audio-toggle'),
-                          showCheckmark: false,
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          labelPadding: const EdgeInsets.symmetric(
-                            horizontal: 3,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          label: const Text('纯音频'),
-                          selected: app.playback.audioOnly,
-                          avatar: const Icon(
-                            Icons.headphones_rounded,
-                            size: 16,
-                          ),
-                          onSelected: app.playback.setAudioOnly,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: BlurToggle(app: app),
-                  ),
-                  IconButton(
-                    tooltip: '收起到托盘',
-                    iconSize: 18,
-                    onPressed: widget.desktop.hide,
-                    icon: const Icon(Icons.expand_more_rounded),
-                  ),
-                  SizedBox(
-                    width: 138,
-                    child: WindowCaption(
-                      brightness: Theme.of(context).brightness,
-                      backgroundColor: Colors.transparent,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (app.busy) const LinearProgressIndicator(minHeight: 2),
             Expanded(
               child: Row(
                 children: [
@@ -179,6 +158,9 @@ class _AppShellState extends State<AppShell> {
                     width: 88,
                     child: Column(
                       children: [
+                        const SizedBox(height: 20),
+                        BrandIcon(playback: app.playback, size: 32),
+                        const SizedBox(height: 4),
                         const Text(
                           'PaperPlay',
                           style: TextStyle(
@@ -265,12 +247,16 @@ class _AppShellState extends State<AppShell> {
                     ),
                   ),
                   VerticalDivider(
+                    indent: 38,
                     width: 1,
                     color: colors.outlineVariant.withValues(alpha: 0.4),
                   ),
                   Expanded(
                     child: Column(
                       children: [
+                        titleBar,
+                        if (app.busy)
+                          const LinearProgressIndicator(minHeight: 2),
                         if (app.message != null)
                           Container(
                             margin: const EdgeInsets.fromLTRB(28, 8, 28, 0),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 import '../app_state.dart';
+import '../models/library_sort.dart';
 import '../models/media_entry.dart';
 import 'widgets.dart';
 
@@ -67,6 +68,11 @@ class ImportMenu extends StatelessWidget {
   );
 }
 
+const _sortIcons = {
+  'recent': Icons.schedule_rounded,
+  'title': Icons.sort_by_alpha_rounded,
+  'size': Icons.insert_drive_file_outlined,
+};
 const _toolbarHeight = 40.0;
 const _toolbarIcon = 20.0;
 const _toolbarRadius = BorderRadius.all(Radius.circular(10));
@@ -165,6 +171,11 @@ class _LibraryPageState extends State<LibraryPage> {
   @override
   Widget build(BuildContext context) {
     final source = wallpaper ? app.subscriptions : app.local;
+    final nextSort = switch (sort) {
+      'recent' => 'title',
+      'title' => 'size',
+      _ => 'recent',
+    };
     final filtered = _filter(source);
     final chosen = selected.isEmpty
         ? const <MediaEntry>[]
@@ -252,49 +263,44 @@ class _LibraryPageState extends State<LibraryPage> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    ToggleButtons(
-                      borderRadius: _toolbarRadius,
-                      constraints: const BoxConstraints.tightFor(
-                        width: _toolbarHeight - 2,
-                        height: _toolbarHeight - 2,
-                      ),
-                      isSelected: [
-                        'recent',
-                        'title',
-                        'size',
-                      ].map((v) => sort == v).toList(),
-                      onPressed: (i) {
-                        final v = ['recent', 'title', 'size'][i];
-                        setState(() => sort = v);
-                        if (wallpaper) {
-                          app.subscriptionSort = v;
+                    if (wallpaper)
+                      IconButton.outlined(
+                        key: const ValueKey('subscription-sort'),
+                        style: _iconStyle,
+                        tooltip:
+                            '当前排序：${librarySortOptions[sort]}，点击切换为${librarySortOptions[nextSort]}',
+                        onPressed: () {
+                          setState(() => sort = nextSort);
+                          app.subscriptionSort = nextSort;
                           app.changed();
-                        }
-                      },
-                      children: const [
-                        Tooltip(
-                          message: '最近修改',
-                          child: Icon(
-                            Icons.schedule_rounded,
-                            size: _toolbarIcon,
-                          ),
+                        },
+                        icon: Icon(_sortIcons[sort]),
+                      )
+                    else
+                      ToggleButtons(
+                        borderRadius: _toolbarRadius,
+                        constraints: const BoxConstraints.tightFor(
+                          width: _toolbarHeight - 2,
+                          height: _toolbarHeight - 2,
                         ),
-                        Tooltip(
-                          message: '名称排序',
-                          child: Icon(
-                            Icons.sort_by_alpha_rounded,
-                            size: _toolbarIcon,
-                          ),
+                        isSelected: [
+                          for (final key in librarySortOptions.keys)
+                            key == sort,
+                        ],
+                        onPressed: (i) => setState(
+                          () => sort = librarySortOptions.keys.elementAt(i),
                         ),
-                        Tooltip(
-                          message: '文件大小',
-                          child: Icon(
-                            Icons.insert_drive_file_outlined,
-                            size: _toolbarIcon,
-                          ),
-                        ),
-                      ],
-                    ),
+                        children: [
+                          for (final option in librarySortOptions.entries)
+                            Tooltip(
+                              message: option.value,
+                              child: Icon(
+                                _sortIcons[option.key],
+                                size: _toolbarIcon,
+                              ),
+                            ),
+                        ],
+                      ),
                     const SizedBox(width: 6),
                     IconButton.outlined(
                       style: _iconStyle,

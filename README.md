@@ -43,7 +43,9 @@ Windows / Ubuntu 24.04 上的 **Wallpaper Engine 视频订阅管理器与本地�
 
 ## v1.0.14
 
-订阅库默认按「最近修改」排序，可在设置中选择并保存；新增「记忆播放进度」，按文件记录视频与音频的位置，切歌或重启后续播，播放完毕从头开始，关闭选项清除记录。
+订阅库默认按最近修改时间排序。点击「我的收藏」右侧的排序按钮，依次切换最近修改时间、名称和文件大小。悬停可查看当前和下一种排序方式。选择会自动保存，也可以在设置中更改。
+
+「记忆播放进度」按文件记录视频与音频的位置，切歌或重启后续播，播放完毕从头开始，关闭选项清除记录。
 
 本地媒体合并文件/文件夹导入菜单，文件夹在设置的「媒体来源」中添加与移除，移除只影响媒体库记录；单独导入或其他保留目录引用的文件继续保留。已有媒体与目录在启动时按需补充封面，MP4/M4A 内嵌音频封面默认展示并跟随全局模糊预览。读取复用 [audio_metadata_reader](https://github.com/ClementBeal/audio_metadata_reader)，在后台跳过媒体数据段、缓存封面，不读取完整视频到内存。
 
@@ -136,7 +138,7 @@ flutter test integration_test/video_switch_surface_test.dart -d windows
 flutter test integration_test/video_transition_test.dart -d windows
 flutter test integration_test/large_resume_test.dart -d windows
 flutter build windows --release
-./tool/package.ps1 -Version 1.1.3
+./tool/package.ps1 -Version 1.1.4
 ```
 
 保留 `windows/` 与 `linux/` 桌面平台；Pages 是独立静态介绍站，不是 Flutter Web。测试视频由 FFmpeg 的 `testsrc2` 与 `sine` 合成，不包含用户订阅内容。
@@ -174,7 +176,7 @@ PaperPlay 与 Valve / Wallpaper Engine 无隶属关系，不分发用户媒体�
 
 ## Ubuntu 24.04 amd64
 
-使用 `sudo apt install ./PaperPlay-1.1.3-ubuntu-24.04-amd64.deb` 安装。tar.gz 用户需安装 libvulkan1、libmpv2、libgtk-3-0t64、libayatana-appindicator3-1、libkeybinder-3.0-0、xdg-desktop-portal 及桌面对应的 portal 后端。支持原生 Steam、Flatpak、Snap 本地订阅目录与手动添加目录。
+使用 `sudo apt install ./PaperPlay-1.1.4-ubuntu-24.04-amd64.deb` 安装。tar.gz 用户需安装 libvulkan1、libmpv2、libgtk-3-0t64、libayatana-appindicator3-1、libkeybinder-3.0-0、xdg-desktop-portal 及桌面对应的 portal 后端。支持原生 Steam、Flatpak、Snap 本地订阅目录与手动添加目录。
 
 Linux 支持纯色及透明窗口，含统一标题栏、八方向缩放和列表边缘透明渐变。GNOME / Wayland 的桌面背景模糊需要 [Blur my Shell](https://extensions.gnome.org/extension/3193/blur-my-shell/)：安装与当前 GNOME 版本匹配的扩展，在扩展的 Applications 中启用应用模糊，并把 PaperPlay（`io.github.qianyuan1437.paperplay`）加入名单；应用内选择「亚克力（桌面扩展）」并调整背景不透明度。未配置扩展时只提供透明，不会假装已启用桌面模糊。GPU 优先读取 Intel/AMD DRM 进程计数，NVIDIA 使用 NVML；驱动仅提供整卡数据时卡片标注「整卡」，不伪装为进程占用。GNOME 托盘需要 Ubuntu AppIndicators 扩展。X11 路径由 CI 验证，Wayland 仍需实机验证。
 

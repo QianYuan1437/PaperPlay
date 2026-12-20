@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:paperplay/services/update_service.dart';
 import 'package:paperplay/ui/blur_toggle.dart';
+import 'package:paperplay/ui/brand_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -149,6 +150,12 @@ void main() {
       for (final size in [const Size(800, 560), const Size(1040, 700)]) {
         await windowManager.setSize(size);
         await tester.pumpAndSettle();
+        final logo = tester.getRect(find.byType(BrandIcon));
+        expect(logo.top, inInclusiveRange(16, 26));
+        expect(
+          logo.bottom,
+          lessThan(tester.getTopLeft(find.text('PaperPlay')).dy),
+        );
         expect(destination('概览').hitTestable(), findsOneWidget);
         expect(destination('性能').hitTestable(), findsOneWidget);
         expect(

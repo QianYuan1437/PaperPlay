@@ -140,6 +140,7 @@ void main() {
           source: MediaSource.local,
           preview: File('assets/logo.png').absolute.path,
           modified: i,
+          bytes: i == 18 ? 1024 : i,
         ),
       );
       app.subscriptions = app.local;
@@ -173,11 +174,13 @@ void main() {
       );
       await mount();
       await tester.pumpAndSettle();
-      expect(find.byTooltip('最近修改'), findsOneWidget);
+      final sortButton = find.byKey(const ValueKey('subscription-sort'));
+      expect(sortButton, findsOneWidget);
+      expect(find.byType(ToggleButtons), findsNothing);
       final toolbar = tester.getRect(find.byType(TextField));
       expect(toolbar.height, 40);
       for (final control in [
-        find.byType(ToggleButtons),
+        sortButton,
         find.byTooltip('扫描订阅'),
         find.byTooltip('我的收藏'),
         find.byTooltip('全选'),
@@ -194,6 +197,36 @@ void main() {
         expect(rect.height, toolbar.height, reason: '$control');
         expect(rect.center.dy, toolbar.center.dy, reason: '$control');
       }
+      final favorites = tester.getRect(find.byTooltip('我的收藏'));
+      final selectAll = tester.getRect(find.byTooltip('全选'));
+      final sortRect = tester.getRect(sortButton);
+      expect(sortRect.size, favorites.size);
+      expect(sortRect.size, selectAll.size);
+      expect(sortRect.left - favorites.right, selectAll.left - sortRect.right);
+      for (final (mode, icon, first) in [
+        ('recent', Icons.schedule_rounded, 39),
+        ('title', Icons.sort_by_alpha_rounded, 0),
+        ('size', Icons.insert_drive_file_outlined, 18),
+      ]) {
+        expect(app.subscriptionSort, mode);
+        expect(tester.getRect(sortButton), sortRect);
+        expect(
+          find.descendant(of: sortButton, matching: find.byIcon(icon)),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widgetList<MediaArt>(find.byType(MediaArt))
+              .first
+              .entry!
+              .modified,
+          first,
+        );
+        await tester.tap(sortButton);
+        await tester.pumpAndSettle();
+        expect(store.data['subscriptionSort'], app.subscriptionSort);
+      }
+      expect(app.subscriptionSort, 'recent');
       app.blurTitles = true;
       app.changed();
       await tester.pumpAndSettle();
@@ -242,6 +275,8 @@ void main() {
       source = MediaSource.local;
       await mount();
       await tester.pumpAndSettle();
+      expect(sortButton, findsNothing);
+      expect(find.byType(ToggleButtons), findsOneWidget);
       expect(find.text('只听声音'), findsNothing);
       expect(find.text('导入文件夹'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('import-menu')));
