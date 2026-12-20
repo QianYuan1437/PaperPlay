@@ -154,15 +154,45 @@ class PreviewPrivacy extends InheritedWidget {
   const PreviewPrivacy({
     super.key,
     required this.enabled,
+    this.blurTitles = false,
     required super.child,
   });
   final bool enabled;
+  final bool blurTitles;
+  static bool titlesHidden(BuildContext context) {
+    final privacy = context
+        .dependOnInheritedWidgetOfExactType<PreviewPrivacy>();
+    return privacy != null && privacy.enabled && privacy.blurTitles;
+  }
+
   static bool of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PreviewPrivacy>()?.enabled ??
       false;
   @override
   bool updateShouldNotify(PreviewPrivacy oldWidget) =>
-      enabled != oldWidget.enabled;
+      enabled != oldWidget.enabled || blurTitles != oldWidget.blurTitles;
+}
+
+/// Blur a fixed substitute so neither glyph shapes, semantics nor a moving
+/// marquee expose the underlying title. The surrounding control stays usable.
+class MediaTitle extends StatelessWidget {
+  const MediaTitle({super.key, required this.child, this.hasMedia = true});
+  final Widget child;
+  final bool hasMedia;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!hasMedia || !PreviewPrivacy.titlesHidden(context)) return child;
+    return Semantics(
+      container: true,
+      label: '媒体标题已隐藏',
+      excludeSemantics: true,
+      child: ImageFiltered(
+        imageFilter: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 3),
+        child: const Text('••••••••••••', maxLines: 1, softWrap: false),
+      ),
+    );
+  }
 }
 
 class MediaArt extends StatelessWidget {
@@ -251,9 +281,11 @@ class RoundedSelect<T> extends StatelessWidget {
     required this.value,
     required this.options,
     required this.onSelected,
+    this.style,
     this.icon,
   });
   final T value;
+  final ButtonStyle? style;
   final Map<T, String> options;
   final ValueChanged<T> onSelected;
   final IconData? icon;
@@ -271,6 +303,7 @@ class RoundedSelect<T> extends StatelessWidget {
         ),
     ],
     builder: (context, controller, child) => OutlinedButton(
+      style: style,
       onPressed: () =>
           controller.isOpen ? controller.close() : controller.open(),
       child: Row(

@@ -91,14 +91,22 @@ class LinuxGpuMonitor {
   }) async {
     final files = <String>[];
     final nvidia = <int>{};
-    await for (final entry in Directory('/proc/self/fdinfo').list()) {
+    final nvidiaDevice = RegExp(r'^/dev/nvidia(\d+)$');
+    await for (final entry in Directory(
+      '/proc/self/fd',
+    ).list(followLinks: false)) {
+      if (entry is! Link) continue;
       try {
-        files.add(await File(entry.path).readAsString());
-        final target = await Link(
-          '/proc/self/fd/${entry.path.split('/').last}',
-        ).target();
-        final match = RegExp(r'^/dev/nvidia(\d+)$').firstMatch(target);
-        if (match != null) nvidia.add(int.parse(match[1]!));
+        final target = await entry.target();
+        // Only DRM devices publish engine counters in fdinfo. Reading every
+        // file here also pulls in large epoll tables and unrelated media.
+        if (target.startsWith('/dev/dri/')) {
+          final fd = entry.path.split('/').last;
+          files.add(await File('/proc/self/fdinfo/$fd').readAsString());
+        } else {
+          final match = nvidiaDevice.firstMatch(target);
+          if (match != null) nvidia.add(int.parse(match[1]!));
+        }
       } on FileSystemException {
         /* A media descriptor may close during sampling. */
       }

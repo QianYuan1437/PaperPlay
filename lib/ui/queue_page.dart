@@ -89,10 +89,12 @@ class QueuePage extends StatelessWidget {
                                     height: 42,
                                     radius: 8,
                                   ),
-                                  title: Text(
-                                    entry.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                  title: MediaTitle(
+                                    child: Text(
+                                      entry.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
                                   subtitle: Text(
                                     '${entry.format} · ${formatBytes(entry.bytes)}',

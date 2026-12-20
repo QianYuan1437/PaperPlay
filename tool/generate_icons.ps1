@@ -15,14 +15,14 @@ public static class PaperPlayIcon {
     var points=new PointF[48];
     for(int i=0;i<48;i++){double a=i*Math.PI/24;float r=radius*(i%6==0||i%6==5?.81f:1f);points[i]=new PointF(x+(float)Math.Cos(a)*r,y+(float)Math.Sin(a)*r);}
     using(var p=new GraphicsPath(FillMode.Alternate)){p.AddPolygon(points);p.AddEllipse(x-radius*.43f,y-radius*.43f,radius*.86f,radius*.86f);
-      using(var b=new SolidBrush(Color.FromArgb(65,155,120,25)))g.FillPath(b,p);}
+      using(var b=new SolidBrush(Color.FromArgb(230,255,255,255)))g.FillPath(b,p);}
   }
   public static void Generate(string directory,bool playing) {
     using(var canvas=new Bitmap(256,256,PixelFormat.Format32bppArgb)){
       using(var g=Graphics.FromImage(canvas)){
         g.SmoothingMode=SmoothingMode.AntiAlias;g.ScaleTransform(4,4);g.Clear(Color.Transparent);
-        using(var p=Round(2,2,60,60,16))using(var b=new LinearGradientBrush(new Point(0,0),new Point(64,64),Color.FromArgb(255,247,208),Color.FromArgb(255,232,148)))g.FillPath(b,p);
-        using(var p=Round(10,11,44,42,8))using(var pen=new Pen(Color.FromArgb(80,165,130,35),2))g.DrawPath(pen,p);
+        using(var p=Round(2,2,60,60,16))using(var b=new LinearGradientBrush(new Point(0,0),new Point(64,64),Color.FromArgb(200,255,239,168),Color.FromArgb(200,255,214,86)))g.FillPath(b,p);
+        using(var p=Round(10,11,44,42,8))using(var pen=new Pen(Color.White,2))g.DrawPath(pen,p);
         Gear(g,23,25,12);Gear(g,42,40,12);
         using(var b=new SolidBrush(Color.FromArgb(255,104,80,19))){
           if(playing){using(var a=Round(22,18,8,29,2))g.FillPath(b,a);using(var a=Round(35,18,8,29,2))g.FillPath(b,a);}
@@ -49,4 +49,6 @@ $assetRoot = Join-Path $projectRoot 'assets'
 [PaperPlayIcon]::Generate($assetRoot, $false)
 [PaperPlayIcon]::Generate($assetRoot, $true)
 Copy-Item -LiteralPath (Join-Path $assetRoot 'tray.ico') -Destination (Join-Path $projectRoot 'windows/runner/resources/app_icon.ico')
+Copy-Item -LiteralPath (Join-Path $assetRoot 'logo.png') -Destination (Join-Path $projectRoot 'docs/icon.png')
+Copy-Item -LiteralPath (Join-Path $assetRoot 'logo_playing.png') -Destination (Join-Path $projectRoot 'docs/icon-playing.png')
 Write-Output 'Generated transparent multi-resolution icons and matching PNGs.'

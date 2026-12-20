@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperplay/services/steam_scanner.dart';
 import 'package:paperplay/models/media_entry.dart';
@@ -31,8 +32,9 @@ void main() {
         expect(entry.isAudio, isTrue);
         expect(entry.preview, isNotNull);
         expect(
-          await File(entry.preview!).readAsBytes(),
-          await File('assets/logo.png').readAsBytes(),
+          // The PNG embedded in cover.m4a is independent of current app branding.
+          sha256.convert(await File(entry.preview!).readAsBytes()).toString(),
+          'c93fb5de67a8a51d1f54a372f6eb4ccdd77140017804c7ffff45eaea03131827',
         );
         expect(MediaEntry.fromJson(entry.toJson()).preview, entry.preview);
         expect(MediaEntry.fromJson(entry.toJson()).isAudio, isTrue);

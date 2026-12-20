@@ -127,6 +127,15 @@ void main() {
     if (Platform.isWindows) {
       expect(tips.last, contains('私密视频'));
     }
+    app.blurTitles = true;
+    app.blurPreviews = true;
+    app.changed();
+    await desktop.syncPlaybackIndicator();
+    if (Platform.isWindows) expect(tips.last, 'PaperPlay · 已暂停');
+    app.blurPreviews = false;
+    app.changed();
+    await desktop.syncPlaybackIndicator();
+    if (Platform.isWindows) expect(tips.last, contains('私密视频'));
     app.privacyMode = true;
     app.changed();
     await tester.pump();

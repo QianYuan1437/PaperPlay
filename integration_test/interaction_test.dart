@@ -136,6 +136,52 @@ void main() {
       );
       await playback.player.pause();
       await tester.pumpAndSettle();
+      app.blurTitles = true;
+      app.subscriptions = [first];
+      app.changed();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('测试视频'), findsNothing);
+      final rail = find.byType(NavigationRail);
+      Finder destination(String label) =>
+          find.descendant(of: rail, matching: find.text(label));
+      await tester.tap(destination('订阅库'));
+      await tester.pumpAndSettle();
+      for (final size in [const Size(800, 560), const Size(1040, 700)]) {
+        await windowManager.setSize(size);
+        await tester.pumpAndSettle();
+        expect(destination('概览').hitTestable(), findsOneWidget);
+        expect(destination('性能').hitTestable(), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('sidebar-version')).hitTestable(),
+          findsOneWidget,
+        );
+        expect(find.textContaining('测试视频'), findsNothing);
+        final viewport = tester.getRect(
+          find.byKey(const ValueKey('library-scroll-viewport')),
+        );
+        expect(
+          tester.getRect(find.byTooltip('保存为列表')).right,
+          lessThanOrEqualTo(viewport.right + 0.01),
+        );
+        await tester.tap(find.byTooltip('全选'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(find.byTooltip('移出媒体库')).right,
+          lessThanOrEqualTo(viewport.right + 0.01),
+        );
+        await tester.tap(find.byTooltip('全选'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(destination('播放队列'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('测试视频'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('playback-title-link')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('player-toolbar')), findsOneWidget);
+      expect(find.textContaining('测试视频'), findsNothing);
+      await tester.tap(find.byType(BlurToggle));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('测试视频'), findsWidgets);
       final theme = tester.widget<MaterialApp>(find.byType(MaterialApp)).theme;
       app.favorite(first);
       await tester.pumpAndSettle();

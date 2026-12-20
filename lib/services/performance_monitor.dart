@@ -79,6 +79,7 @@ class PerformanceMonitor extends ChangeNotifier {
   static Future<ProcessCounters> readNative({bool reset = false}) async {
     if (Platform.isLinux) {
       final stat = await File('/proc/self/stat').readAsString();
+      final seconds = _clock.elapsedMicroseconds / 1e6;
       final fields = stat.substring(stat.lastIndexOf(')') + 2).split(' ');
       final io = await File('/proc/self/io').readAsLines();
       var bytes = 0;
@@ -96,7 +97,7 @@ class PerformanceMonitor extends ChangeNotifier {
         reset: reset,
       );
       return ProcessCounters(
-        _clock.elapsedMicroseconds / 1e6,
+        seconds,
         (cpu * 1e7 / await _linuxTicks).round(),
         Platform.numberOfProcessors,
         ProcessInfo.currentRss,
@@ -128,6 +129,7 @@ class PerformanceMonitor extends ChangeNotifier {
     _timer?.cancel();
     _previous = null;
     samples.clear();
+    error = null;
     if (active) {
       unawaited(sample());
       _timer = Timer.periodic(Duration(seconds: interval), (_) => sample());
@@ -155,6 +157,9 @@ class PerformanceMonitor extends ChangeNotifier {
       notifyListeners();
     } finally {
       _reading = false;
+      // A reconfiguration during an in-flight read skipped its initial
+      // sample. Take the new baseline now, without overlapping native calls.
+      if (_active && generation != _generation) unawaited(sample());
     }
   }
 

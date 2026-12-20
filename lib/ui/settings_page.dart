@@ -248,10 +248,25 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             SwitchListTile(
               key: const ValueKey('settings-privacy-mode'),
-              title: const Text('隐私模式'),
+              title: const Tooltip(
+                message: '始终隐藏托盘提示中的媒体名称',
+                child: Text('隐私模式'),
+              ),
               value: app.privacyMode,
               onChanged: (value) {
                 app.privacyMode = value;
+                app.changed();
+              },
+            ),
+            SwitchListTile(
+              key: const ValueKey('settings-blur-titles'),
+              title: const Tooltip(
+                message: '遮住媒体库、队列和播放器中的媒体标题，并隐藏托盘中的名称',
+                child: Text('模糊预览时同时模糊标题'),
+              ),
+              value: app.blurTitles,
+              onChanged: (value) {
+                app.blurTitles = value;
                 app.changed();
               },
             ),

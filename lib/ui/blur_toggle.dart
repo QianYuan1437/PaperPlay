@@ -8,7 +8,9 @@ class BlurToggle extends StatelessWidget {
   // Keep playback and animated-cover repaints out of the static control layer.
   Widget build(BuildContext context) => RepaintBoundary(
     child: Tooltip(
-      message: '同步模糊所有封面与视频画面，播放控件保持清晰',
+      message: app.blurTitles
+          ? '同步模糊封面、视频画面和媒体标题，播放控件保持清晰'
+          : '同步模糊所有封面与视频画面，播放控件保持清晰',
       child: FilterChip(
         showCheckmark: false,
         visualDensity: VisualDensity.compact,

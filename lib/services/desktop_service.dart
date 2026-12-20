@@ -115,7 +115,7 @@ class DesktopService with WindowListener, TrayListener, WidgetsBindingObserver {
   Future<void> syncPlaybackIndicator() {
     if (!trayReady || _quitting || _disposed) return Future.value();
     final playing = app.playback.playing;
-    final title = app.privacyMode
+    final title = app.privacyMode || app.titlesHidden
         ? ''
         : app.playback.current?.title ?? '你的私人影音库';
     if (_requestedPlaying == playing && _requestedTitle == title) {
@@ -135,7 +135,7 @@ class DesktopService with WindowListener, TrayListener, WidgetsBindingObserver {
           if (Platform.isWindows) {
             await trayManager.setToolTip(
               'PaperPlay · ${playing ? '正在播放' : '已暂停'}'
-              '${app.privacyMode ? '' : ' · $title'}',
+              '${title.isEmpty || app.privacyMode || app.titlesHidden ? '' : ' · $title'}',
             );
           }
           await trayManager.setContextMenu(

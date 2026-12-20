@@ -209,14 +209,16 @@ class _PlayerViewState extends State<PlayerView> {
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 24,
                                     ),
-                                    child: Text(
-                                      item.title,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 17,
+                                    child: MediaTitle(
+                                      child: Text(
+                                        item.title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 17,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -415,40 +417,29 @@ class PlaybackBar extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              StreamBuilder<Tracks>(
-                stream: playback.player.stream.tracks,
-                initialData: playback.player.state.tracks,
-                builder: (context, parameters) {
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      PlaybackTimeline(
-                        // Other pages and audio-only playback still need a timeline.
-                        key: ValueKey('${item?.id}-${playback.index}'),
-                        positionStream: playback.player.stream.position,
-                        durationStream: playback.player.stream.duration,
-                        initialPosition: playback.player.state.position,
-                        initialDuration: playback.player.state.duration,
-                        onSeek: playback.seek,
-                        beforeDuration:
-                            onFullscreen == null ||
-                                playback.audioOnly ||
-                                item == null ||
-                                item.isAudio
-                            ? null
-                            : IconButton(
-                                tooltip: '全屏',
-                                padding: EdgeInsets.zero,
-                                iconSize: 18,
-                                onPressed: onFullscreen,
-                                icon: const Icon(Icons.fullscreen_rounded),
-                              ),
+              PlaybackTimeline(
+                // Other pages and audio-only playback still need a timeline.
+                key: ValueKey('${item?.id}-${playback.index}'),
+                positionStream: playback.player.stream.position,
+                durationStream: playback.player.stream.duration,
+                initialPosition: playback.player.state.position,
+                initialDuration: playback.player.state.duration,
+                onSeek: playback.seek,
+                beforeDuration:
+                    onFullscreen == null ||
+                        playback.audioOnly ||
+                        item == null ||
+                        item.isAudio
+                    ? null
+                    : IconButton(
+                        tooltip: '全屏',
+                        padding: EdgeInsets.zero,
+                        iconSize: 18,
+                        onPressed: onFullscreen,
+                        icon: const Icon(Icons.fullscreen_rounded),
                       ),
-                      const SizedBox(height: 8),
-                    ],
-                  );
-                },
               ),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   InkWell(
@@ -471,11 +462,14 @@ class PlaybackBar extends StatelessWidget {
                         textStyle: Theme.of(context).textTheme.bodyMedium,
                         minimumSize: const Size(0, 40),
                       ),
-                      child: ValueListenableBuilder<bool>(
-                        valueListenable: app.windowVisible,
-                        builder: (context, visible, _) => MarqueeTitle(
-                          text: item?.title ?? '还没有播放内容',
-                          active: visible,
+                      child: MediaTitle(
+                        hasMedia: item != null,
+                        child: ValueListenableBuilder<bool>(
+                          valueListenable: app.windowVisible,
+                          builder: (context, visible, _) => MarqueeTitle(
+                            text: item?.title ?? '还没有播放内容',
+                            active: visible,
+                          ),
                         ),
                       ),
                     ),
@@ -537,7 +531,9 @@ class PlaybackBar extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          playback.error!,
+                          PreviewPrivacy.titlesHidden(context)
+                              ? '当前媒体无法播放'
+                              : playback.error!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: colors.error, fontSize: 12),

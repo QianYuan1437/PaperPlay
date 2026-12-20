@@ -125,10 +125,13 @@ class HomePage extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    Text(
-                      app.playback.current?.title ?? '今天，想听点什么？',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    MediaTitle(
+                      hasMedia: app.playback.current != null,
+                      child: Text(
+                        app.playback.current?.title ?? '今天，想听点什么？',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
 
                     const Spacer(),

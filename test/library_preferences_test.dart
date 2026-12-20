@@ -152,6 +152,7 @@ void main() {
               listenable: app,
               builder: (context, _) => PreviewPrivacy(
                 enabled: app.blurPreviews,
+                blurTitles: app.blurTitles,
                 child: Column(
                   children: [
                     Expanded(
@@ -173,6 +174,51 @@ void main() {
       await mount();
       await tester.pumpAndSettle();
       expect(find.byTooltip('最近修改'), findsOneWidget);
+      final toolbar = tester.getRect(find.byType(TextField));
+      expect(toolbar.height, 40);
+      for (final control in [
+        find.byType(ToggleButtons),
+        find.byTooltip('扫描订阅'),
+        find.byTooltip('我的收藏'),
+        find.byTooltip('全选'),
+        find.byTooltip('保存为列表'),
+        for (final label in ['播放全部', '加入队列'])
+          find
+              .ancestor(
+                of: find.text(label),
+                matching: find.bySubtype<ButtonStyleButton>(),
+              )
+              .first,
+      ]) {
+        final rect = tester.getRect(control);
+        expect(rect.height, toolbar.height, reason: '$control');
+        expect(rect.center.dy, toolbar.center.dy, reason: '$control');
+      }
+      app.blurTitles = true;
+      app.changed();
+      await tester.pumpAndSettle();
+      expect(find.text('音频 39'), findsOneWidget);
+      app.blurPreviews = true;
+      app.changed();
+      await tester.pumpAndSettle();
+      expect(find.text('音频 39'), findsNothing);
+      expect(find.bySemanticsLabel('媒体标题已隐藏'), findsWidgets);
+      app.blurTitles = false;
+      app.changed();
+      await tester.pumpAndSettle();
+      expect(find.text('音频 39'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '音频 38');
+      await tester.pumpAndSettle();
+      expect(find.byType(MediaArt), findsOneWidget);
+      await tester.tap(find.byTooltip('全选'));
+      await tester.pumpAndSettle();
+      expect(find.text('播放所选'), findsOneWidget);
+      await tester.tap(find.byTooltip('全选'));
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pumpAndSettle();
+      app.blurPreviews = false;
+      app.changed();
+      await tester.pumpAndSettle();
       expect(
         tester
             .widgetList<MediaArt>(find.byType(MediaArt))
@@ -276,8 +322,16 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(app.blurTitles, isFalse);
+      final titles = find.byKey(const ValueKey('settings-blur-titles'));
+      await tester.ensureVisible(titles);
+      await tester.tap(titles);
+      await tester.pumpAndSettle();
+      expect(store.data['blurTitles'], isTrue);
+      expect(app.titlesHidden, isFalse);
       final memory = find.byKey(const ValueKey('remember-progress'));
       await tester.ensureVisible(memory);
+      await tester.pumpAndSettle();
       await tester.tap(memory);
       await tester.pumpAndSettle();
       expect(store.data['rememberProgress'], isFalse);
@@ -317,6 +371,7 @@ void main() {
       final restored = AppState(store, _Playback());
       await restored.initialize();
       expect(restored.subscriptionSort, 'size');
+      expect(restored.blurTitles, isTrue);
       expect(restored.playback.progress.enabled, isFalse);
       restored.playback.dispose();
       restored.dispose();

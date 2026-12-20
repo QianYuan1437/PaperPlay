@@ -51,6 +51,8 @@ class AppState extends ChangeNotifier {
   bool privacyMode = false;
   bool autoScan = true;
   bool blurPreviews = false;
+  bool blurTitles = false;
+  bool get titlesHidden => blurPreviews && blurTitles;
   bool suspendVideoInBackground = true;
   bool releasePreviewCache = true;
   bool reduceMotion = false;
@@ -101,6 +103,7 @@ class AppState extends ChangeNotifier {
       privacyMode = data['privacyMode'] as bool? ?? false;
       autoScan = data['autoScan'] as bool? ?? true;
       blurPreviews = data['blurPreviews'] as bool? ?? false;
+      blurTitles = data['blurTitles'] as bool? ?? false;
       suspendVideoInBackground =
           data['suspendVideoInBackground'] as bool? ?? true;
       releasePreviewCache = data['releasePreviewCache'] as bool? ?? true;
@@ -171,6 +174,7 @@ class AppState extends ChangeNotifier {
     'privacyMode': privacyMode,
     'autoScan': autoScan,
     'blurPreviews': blurPreviews,
+    'blurTitles': blurTitles,
     'suspendVideoInBackground': suspendVideoInBackground,
     'releasePreviewCache': releasePreviewCache,
     'reduceMotion': reduceMotion,
@@ -337,15 +341,17 @@ class AppState extends ChangeNotifier {
 
   void removeLocalRoot(String root) {
     localRoots.removeWhere((value) => pathKey(value) == pathKey(root));
+    final rootKey = pathKey(root);
+    final remainingRoots = localRoots.map(pathKey).toList();
     final removed = local
         .where(
           (entry) =>
-              p.isWithin(pathKey(root), entry.id) &&
+              p.isWithin(rootKey, entry.id) &&
               !localFiles.contains(entry.id) &&
-              !localRoots.any((other) => p.isWithin(pathKey(other), entry.id)),
+              !remainingRoots.any((other) => p.isWithin(other, entry.id)),
         )
-        .toList();
-    local.removeWhere((entry) => removed.contains(entry));
+        .toSet();
+    local.removeWhere(removed.contains);
     favorites.removeAll(removed.map((entry) => entry.id));
     changed();
   }

@@ -49,22 +49,42 @@ class ImportMenu extends StatelessWidget {
       ),
     ],
     builder: (context, controller, _) => FilledButton.icon(
+      style: _actionStyle,
       key: const ValueKey('import-menu'),
       onPressed: app.busy
           ? null
           : () => controller.isOpen ? controller.close() : controller.open(),
-      icon: const Icon(Icons.add_rounded, size: 18),
+      icon: const Icon(Icons.add_rounded, size: _toolbarIcon),
       label: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text('导入文件'),
           SizedBox(width: 6),
-          Icon(Icons.expand_more_rounded, size: 18),
+          Icon(Icons.expand_more_rounded, size: _toolbarIcon),
         ],
       ),
     ),
   );
 }
+
+const _toolbarHeight = 40.0;
+const _toolbarIcon = 20.0;
+const _toolbarRadius = BorderRadius.all(Radius.circular(10));
+const _toolbarShape = RoundedRectangleBorder(borderRadius: _toolbarRadius);
+final _iconStyle = IconButton.styleFrom(
+  iconSize: _toolbarIcon,
+  fixedSize: const Size.square(_toolbarHeight),
+  shape: _toolbarShape,
+  visualDensity: VisualDensity.standard,
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+);
+const _actionStyle = ButtonStyle(
+  shape: WidgetStatePropertyAll(_toolbarShape),
+  minimumSize: WidgetStatePropertyAll(Size(0, _toolbarHeight)),
+  padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+  visualDensity: VisualDensity.standard,
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+);
 
 class LibraryPage extends StatefulWidget {
   const LibraryPage({
@@ -108,29 +128,59 @@ class _LibraryPageState extends State<LibraryPage> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final source = wallpaper ? app.subscriptions : app.local;
+  // Scans and imports replace the source list. Removals change its length.
+  // Favourites are mutable, so don't reuse a list filtered by favourites.
+  Object? _filterKey;
+  List<MediaEntry> _filtered = const [];
+
+  List<MediaEntry> _filter(List<MediaEntry> source) {
     final query = search.text.trim().toLowerCase();
-    final filtered = source
+    final key = (source, source.length, query, sort, kind);
+    if (!favoritesOnly && key == _filterKey) return _filtered;
+    final result = source
         .where(
           (e) =>
               (!favoritesOnly || app.favorites.contains(e.id)) &&
               (kind == 'all' || (kind == 'audio' ? e.isAudio : !e.isAudio)) &&
-              '${e.title} ${e.tags.join(' ')} ${e.workshopId ?? ''} ${e.path}'
-                  .toLowerCase()
-                  .contains(query),
+              (query.isEmpty ||
+                  '${e.title} ${e.tags.join(' ')} ${e.workshopId ?? ''} ${e.path}'
+                      .toLowerCase()
+                      .contains(query)),
         )
         .toList();
-    filtered.sort(
+    result.sort(
       (a, b) => switch (sort) {
         'recent' => b.modified.compareTo(a.modified),
         'size' => b.bytes.compareTo(a.bytes),
         _ => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
       },
     );
-    final chosen = filtered.where((e) => selected.contains(e.id)).toList();
+    if (!favoritesOnly) {
+      _filterKey = key;
+      _filtered = result;
+    }
+    return result;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final source = wallpaper ? app.subscriptions : app.local;
+    final filtered = _filter(source);
+    final chosen = selected.isEmpty
+        ? const <MediaEntry>[]
+        : filtered.where((e) => selected.contains(e.id)).toList();
     final actionItems = chosen.isEmpty ? filtered : chosen;
+    final extraTextWidth =
+        (MediaQuery.textScalerOf(context).scale(14) - 14).clamp(
+          0.0,
+          double.infinity,
+        ) *
+        (wallpaper ? 12 : 24);
+    void enqueue() {
+      app.playback.enqueue(actionItems);
+      _toast('已加入播放队列');
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
       child: Column(
@@ -140,8 +190,9 @@ class _LibraryPageState extends State<LibraryPage> {
             builder: (context, constraints) => SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: SizedBox(
+                height: _toolbarHeight,
                 width: constraints.maxWidth.clamp(
-                  wallpaper ? 760.0 : 940.0,
+                  (wallpaper ? 640.0 : 940.0) + extraTextWidth,
                   double.infinity,
                 ),
                 child: Row(
@@ -150,9 +201,30 @@ class _LibraryPageState extends State<LibraryPage> {
                       child: TextField(
                         controller: search,
                         onChanged: (_) => setState(() {}),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           hintText: '搜索',
-                          prefixIcon: Icon(Icons.search_rounded),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                          ),
+                          border: const OutlineInputBorder(
+                            borderRadius: _toolbarRadius,
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: const OutlineInputBorder(
+                            borderRadius: _toolbarRadius,
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: _toolbarRadius,
+                            borderSide: BorderSide(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 1.6,
+                            ),
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
+                            size: _toolbarIcon,
+                          ),
                         ),
                       ),
                     ),
@@ -161,22 +233,14 @@ class _LibraryPageState extends State<LibraryPage> {
                       ImportMenu(app: app)
                     else
                       IconButton.outlined(
-                        style: IconButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
+                        style: _iconStyle,
                         tooltip: '扫描订阅',
                         onPressed: app.busy ? null : app.scan,
                         icon: const Icon(Icons.refresh_rounded),
                       ),
                     const SizedBox(width: 6),
                     IconButton.outlined(
-                      style: IconButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
+                      style: _iconStyle,
                       tooltip: '我的收藏',
                       isSelected: favoritesOnly,
                       onPressed: () =>
@@ -189,10 +253,10 @@ class _LibraryPageState extends State<LibraryPage> {
                     ),
                     const SizedBox(width: 6),
                     ToggleButtons(
-                      borderRadius: BorderRadius.circular(10),
-                      constraints: const BoxConstraints(
-                        minWidth: 30,
-                        minHeight: 32,
+                      borderRadius: _toolbarRadius,
+                      constraints: const BoxConstraints.tightFor(
+                        width: _toolbarHeight - 2,
+                        height: _toolbarHeight - 2,
                       ),
                       isSelected: [
                         'recent',
@@ -210,25 +274,30 @@ class _LibraryPageState extends State<LibraryPage> {
                       children: const [
                         Tooltip(
                           message: '最近修改',
-                          child: Icon(Icons.schedule_rounded, size: 18),
+                          child: Icon(
+                            Icons.schedule_rounded,
+                            size: _toolbarIcon,
+                          ),
                         ),
-                        Tooltip(message: '名称排序', child: Text('A')),
+                        Tooltip(
+                          message: '名称排序',
+                          child: Icon(
+                            Icons.sort_by_alpha_rounded,
+                            size: _toolbarIcon,
+                          ),
+                        ),
                         Tooltip(
                           message: '文件大小',
                           child: Icon(
                             Icons.insert_drive_file_outlined,
-                            size: 18,
+                            size: _toolbarIcon,
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(width: 6),
                     IconButton.outlined(
-                      style: IconButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
+                      style: _iconStyle,
                       tooltip: '全选',
                       onPressed: filtered.isEmpty
                           ? null
@@ -247,41 +316,52 @@ class _LibraryPageState extends State<LibraryPage> {
                     ),
                     const SizedBox(width: 6),
                     FilledButton.tonalIcon(
+                      style: _actionStyle,
                       onPressed: actionItems.isEmpty
                           ? null
                           : () {
                               app.playback.play(actionItems);
                               widget.openPlayer();
                             },
-                      icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                      icon: const Icon(
+                        Icons.play_arrow_rounded,
+                        size: _toolbarIcon,
+                      ),
                       label: Text(chosen.isEmpty ? '播放全部' : '播放所选'),
                     ),
                     const SizedBox(width: 6),
-                    OutlinedButton.icon(
-                      onPressed: actionItems.isEmpty
-                          ? null
-                          : () {
-                              app.playback.enqueue(actionItems);
-                              _toast('已加入播放队列');
-                            },
-                      icon: const Icon(Icons.playlist_add_rounded, size: 18),
-                      label: const Text('加入队列'),
-                    ),
+                    if (wallpaper &&
+                        chosen.isNotEmpty &&
+                        constraints.maxWidth < 700 + extraTextWidth)
+                      IconButton.outlined(
+                        style: _iconStyle,
+                        tooltip: '加入队列',
+                        onPressed: enqueue,
+                        icon: const Icon(Icons.playlist_add_rounded),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        style: _actionStyle,
+                        onPressed: actionItems.isEmpty ? null : enqueue,
+                        icon: const Icon(
+                          Icons.playlist_add_rounded,
+                          size: _toolbarIcon,
+                        ),
+                        label: const Text('加入队列'),
+                      ),
                     const SizedBox(width: 6),
                     IconButton.outlined(
-                      style: IconButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
+                      style: _iconStyle,
                       tooltip: '保存为列表',
                       onPressed: actionItems.isEmpty
                           ? null
                           : () => _save(actionItems),
                       icon: const Icon(Icons.playlist_add_check_rounded),
                     ),
-                    if (!wallpaper)
+                    if (!wallpaper) ...[
+                      const SizedBox(width: 6),
                       RoundedSelect(
+                        style: _actionStyle,
                         value: kind,
                         options: const {
                           'all': '全部类型',
@@ -290,17 +370,16 @@ class _LibraryPageState extends State<LibraryPage> {
                         },
                         onSelected: (v) => setState(() => kind = v),
                       ),
-                    if (chosen.isNotEmpty)
+                    ],
+                    if (chosen.isNotEmpty) ...[
+                      const SizedBox(width: 6),
                       IconButton.outlined(
-                        style: IconButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
+                        style: _iconStyle,
                         tooltip: '移出媒体库',
                         onPressed: () => _forget(chosen),
                         icon: const Icon(Icons.remove_circle_outline_rounded),
                       ),
+                    ],
                   ],
                 ),
               ),
@@ -517,11 +596,13 @@ class _MediaCard extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 12, 0),
-          child: Text(
-            entry.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+          child: MediaTitle(
+            child: Text(
+              entry.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
           ),
         ),
         Padding(

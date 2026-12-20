@@ -82,7 +82,7 @@ const server=http.createServer((req,res)=>{
     // Moving between views must retain the actual media element and playback.
     for(const name of ['library','player','appearance','overview']){await go(name);assert.equal(await page.locator('video').count(),1);assert(await page.locator('video').evaluate(video=>!video.paused));}
     await page.locator('#play').click();
-    for(const width of [1280,960,768,390,360]){
+    for(const width of [1280,960,768,390,360,320]){
       await page.setViewportSize({width,height:844});
       for(const name of ['overview','library','queue','player','local','performance','appearance']){
         await go(name);
@@ -97,6 +97,6 @@ const server=http.createServer((req,res)=>{
     assert.equal(await fallback.locator('.ambient i').first().evaluate(node=>getComputedStyle(node).animationName),'none');
     await fallback.keyboard.press('Tab');assert.equal(await fallback.locator(':focus').textContent(),'跳到体验区');
     assert.deepEqual(errors,[]);
-    console.log('Pages: playback, seek, audio, blur, queue, import, settings, charts, persistence, API fallback and 5 viewport widths passed.');
+    console.log('Pages: playback, seek, audio, blur, queue, import, settings, charts, persistence, API fallback and 6 viewport widths passed.');
   } finally {await browser.close();server.close();}
 })().catch(error=>{console.error(error);server.close();process.exitCode=1;});

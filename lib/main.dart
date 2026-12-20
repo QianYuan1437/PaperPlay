@@ -147,7 +147,11 @@ class _PaperPlayAppState extends State<PaperPlayApp> {
             disableAnimations:
                 app.reduceMotion || MediaQuery.of(context).disableAnimations,
           ),
-          child: PreviewPrivacy(enabled: app.blurPreviews, child: child!),
+          child: PreviewPrivacy(
+            enabled: app.blurPreviews,
+            blurTitles: app.blurTitles,
+            child: child!,
+          ),
         ),
         home: AppShell(app: app, desktop: widget.desktop),
       );

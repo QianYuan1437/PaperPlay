@@ -13,6 +13,7 @@ import 'settings_page.dart';
 import 'performance_page.dart';
 import 'brand_icon.dart';
 import 'blur_toggle.dart';
+import 'widgets.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.app, required this.desktop});
@@ -73,7 +74,12 @@ class _AppShellState extends State<AppShell> {
               height: 38,
               child: Row(
                 children: [
-                  const SizedBox(width: 88),
+                  SizedBox(
+                    width: 88,
+                    child: Center(
+                      child: BrandIcon(playback: app.playback, size: 32),
+                    ),
+                  ),
                   Expanded(
                     child: DragToMoveArea(
                       child: Padding(
@@ -96,14 +102,19 @@ class _AppShellState extends State<AppShell> {
                                       color: colors.outlineVariant,
                                     ),
                                   ),
-                            child: Text(
-                              index == 3
-                                  ? (app.playback.current?.title ?? '选择视频开始播放')
-                                  : '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
+                            child: MediaTitle(
+                              hasMedia:
+                                  index == 3 && app.playback.current != null,
+                              child: Text(
+                                index == 3
+                                    ? (app.playback.current?.title ??
+                                          '选择视频开始播放')
+                                    : '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),
@@ -168,9 +179,6 @@ class _AppShellState extends State<AppShell> {
                     width: 88,
                     child: Column(
                       children: [
-                        const SizedBox(height: 8),
-                        BrandIcon(playback: app.playback, size: 32),
-                        const SizedBox(height: 4),
                         const Text(
                           'PaperPlay',
                           style: TextStyle(
@@ -178,55 +186,58 @@ class _AppShellState extends State<AppShell> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 8),
                         Expanded(
-                          child: SingleChildScrollView(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.topCenter,
                             child: SizedBox(
-                              height: 462,
-                              child: NavigationRail(
-                                selectedIndex: index,
-                                onDestinationSelected: go,
-                                minWidth: 88,
-                                groupAlignment: -1,
-                                labelType: NavigationRailLabelType.all,
-                                destinations: const [
-                                  NavigationRailDestination(
-                                    icon: Icon(Icons.grid_view_rounded),
-                                    label: Text('概览'),
-                                  ),
-                                  NavigationRailDestination(
-                                    icon: Icon(Icons.wallpaper_rounded),
-                                    label: Text('订阅库'),
-                                  ),
-                                  NavigationRailDestination(
-                                    icon: Icon(Icons.queue_music_rounded),
-                                    label: Text('播放队列'),
-                                  ),
-                                  NavigationRailDestination(
-                                    icon: Icon(
-                                      Icons.play_circle_outline_rounded,
+                              width: 88,
+                              child: IntrinsicHeight(
+                                child: NavigationRail(
+                                  selectedIndex: index,
+                                  onDestinationSelected: go,
+                                  minWidth: 88,
+                                  groupAlignment: -1,
+                                  labelType: NavigationRailLabelType.all,
+                                  destinations: const [
+                                    NavigationRailDestination(
+                                      icon: Icon(Icons.grid_view_rounded),
+                                      label: Text('概览'),
                                     ),
-                                    label: Text('播放器'),
-                                  ),
-                                  NavigationRailDestination(
-                                    icon: Icon(Icons.video_library_outlined),
-                                    label: Text('本地媒体'),
-                                  ),
-                                  NavigationRailDestination(
-                                    icon: Icon(Icons.tune_rounded),
-                                    label: Text('设置'),
-                                  ),
-                                  NavigationRailDestination(
-                                    icon: Icon(Icons.speed_rounded),
-                                    label: Text('性能'),
-                                  ),
-                                ],
+                                    NavigationRailDestination(
+                                      icon: Icon(Icons.wallpaper_rounded),
+                                      label: Text('订阅库'),
+                                    ),
+                                    NavigationRailDestination(
+                                      icon: Icon(Icons.queue_music_rounded),
+                                      label: Text('播放队列'),
+                                    ),
+                                    NavigationRailDestination(
+                                      icon: Icon(
+                                        Icons.play_circle_outline_rounded,
+                                      ),
+                                      label: Text('播放器'),
+                                    ),
+                                    NavigationRailDestination(
+                                      icon: Icon(Icons.video_library_outlined),
+                                      label: Text('本地媒体'),
+                                    ),
+                                    NavigationRailDestination(
+                                      icon: Icon(Icons.tune_rounded),
+                                      label: Text('设置'),
+                                    ),
+                                    NavigationRailDestination(
+                                      icon: Icon(Icons.speed_rounded),
+                                      label: Text('性能'),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
                         Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
+                          padding: const EdgeInsets.only(bottom: 6),
                           child: OutlinedButton(
                             key: const ValueKey('sidebar-version'),
                             style: OutlinedButton.styleFrom(

@@ -115,6 +115,30 @@ void main() {
     expect(monitor.samples.single.cpu, 2.5);
     monitor.dispose();
   });
+  test(
+    'changing interval mid-read promptly replaces the stale baseline',
+    () async {
+      final first = Completer<ProcessCounters>();
+      var reads = 0;
+      final monitor = PerformanceMonitor(
+        read: () async {
+          if (++reads == 1) return first.future;
+          return ProcessCounters(reads.toDouble(), reads * 1000000, 4, 1, 1, 0);
+        },
+      );
+      addTearDown(monitor.dispose);
+      monitor.configure(active: true, interval: 1);
+      monitor.configure(active: true, interval: 5);
+      expect(reads, 1);
+      first.complete(const ProcessCounters(0, 0, 4, 0, 0, 0));
+      await Future<void>.delayed(Duration.zero);
+      expect(reads, 2);
+      expect(monitor.samples, isEmpty);
+      await monitor.sample();
+      expect(monitor.samples.single.cpu, 2.5);
+    },
+  );
+
   test('late native results cannot notify after dispose or overlap', () async {
     final pending = Completer<ProcessCounters>();
     var reads = 0, notifications = 0;

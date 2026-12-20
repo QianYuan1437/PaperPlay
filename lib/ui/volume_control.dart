@@ -44,8 +44,18 @@ class VolumeControl extends StatelessWidget {
           ),
         ),
         SizedBox(
-          width: 38,
-          child: Text('${volume.round()}%', textAlign: TextAlign.center),
+          width: 48,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '${volume.round()}%',
+              maxLines: 1,
+              softWrap: false,
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
         ),
       ],
     );
