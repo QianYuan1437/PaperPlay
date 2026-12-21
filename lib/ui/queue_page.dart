@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../app_state.dart';
+import 'audio_only_toggle.dart';
 import 'player_view.dart';
 import 'widgets.dart';
 
@@ -26,11 +27,11 @@ class QueuePage extends StatelessWidget {
                   options: modeLabels,
                   onSelected: playback.setMode,
                 ),
-                FilterChip(
+                AudioOnlyToggle(
+                  key: const ValueKey('queue-audio-toggle'),
+                  label: '纯音频播放',
                   selected: playback.audioOnly,
                   onSelected: playback.setAudioOnly,
-                  avatar: const Icon(Icons.headphones_rounded, size: 18),
-                  label: const Text('纯音频播放'),
                 ),
                 Text(
                   '${playback.queue.length} 首',
@@ -61,6 +62,7 @@ class QueuePage extends StatelessWidget {
                   Expanded(
                     flex: 3,
                     child: Card(
+                      clipBehavior: Clip.antiAlias,
                       child: playback.queue.isEmpty
                           ? const Center(
                               child: EmptyState(
@@ -69,63 +71,68 @@ class QueuePage extends StatelessWidget {
                                 description: '在媒体卡片中选择「加入队列」，\n或播放右侧已保存的列表。',
                               ),
                             )
-                          : ReorderableListView.builder(
-                              padding: const EdgeInsets.all(12),
-                              itemCount: playback.queue.length,
-                              buildDefaultDragHandles: false,
-                              onReorder: playback.reorder,
-                              itemBuilder: (context, i) {
-                                final entry = playback.queue[i];
-                                return ListTile(
-                                  key: ValueKey('$i-${entry.id}'),
-                                  selected: playback.index == i,
-                                  selectedTileColor: Theme.of(context)
-                                      .colorScheme
-                                      .primaryContainer
-                                      .withValues(alpha: 0.4),
-                                  leading: MediaArt(
-                                    entry: entry,
-                                    width: 54,
-                                    height: 42,
-                                    radius: 8,
-                                  ),
-                                  title: MediaTitle(
-                                    child: Text(
-                                      entry.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                          : Padding(
+                              padding: const EdgeInsets.fromLTRB(0, 12, 6, 12),
+                              child: ReorderableListView.builder(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                itemCount: playback.queue.length,
+                                buildDefaultDragHandles: false,
+                                onReorder: playback.reorder,
+                                itemBuilder: (context, i) {
+                                  final entry = playback.queue[i];
+                                  return ListTile(
+                                    key: ValueKey('$i-${entry.id}'),
+                                    selected: playback.index == i,
+                                    selectedTileColor: Theme.of(context)
+                                        .colorScheme
+                                        .primaryContainer
+                                        .withValues(alpha: 0.4),
+                                    leading: MediaArt(
+                                      entry: entry,
+                                      width: 54,
+                                      height: 42,
+                                      radius: 8,
                                     ),
-                                  ),
-                                  subtitle: Text(
-                                    '${entry.format} · ${formatBytes(entry.bytes)}',
-                                    style: const TextStyle(fontSize: 11),
-                                  ),
-                                  onTap: () => playback.jump(i),
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        tooltip: '移出队列',
-                                        onPressed: () => playback.remove(i),
-                                        icon: const Icon(
-                                          Icons.close_rounded,
-                                          size: 18,
-                                        ),
+                                    title: MediaTitle(
+                                      child: Text(
+                                        entry.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
-                                      ReorderableDragStartListener(
-                                        index: i,
-                                        child: const Padding(
-                                          padding: EdgeInsets.all(8),
-                                          child: Icon(
-                                            Icons.drag_indicator_rounded,
-                                            size: 20,
+                                    ),
+                                    subtitle: Text(
+                                      '${entry.format} · ${formatBytes(entry.bytes)}',
+                                      style: const TextStyle(fontSize: 11),
+                                    ),
+                                    onTap: () => playback.jump(i),
+                                    trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          tooltip: '移出队列',
+                                          onPressed: () => playback.remove(i),
+                                          icon: const Icon(
+                                            Icons.close_rounded,
+                                            size: 18,
                                           ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
+                                        ReorderableDragStartListener(
+                                          index: i,
+                                          child: const Padding(
+                                            padding: EdgeInsets.all(8),
+                                            child: Icon(
+                                              Icons.drag_indicator_rounded,
+                                              size: 20,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
                     ),
                   ),

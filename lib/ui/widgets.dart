@@ -61,20 +61,25 @@ class PageFrame extends StatelessWidget {
     required this.subtitle,
     required this.children,
     this.actions = const [],
+    this.fadeEdges = false,
   });
   final String title;
   final String subtitle;
   final List<Widget> children;
   final List<Widget> actions;
+  final bool fadeEdges;
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-    children: [
-      PageHeading(title: title, subtitle: subtitle, actions: actions),
-      if (actions.isNotEmpty) const SizedBox(height: 10),
-      for (final child in children) ...[child, const SizedBox(height: 12)],
-    ],
-  );
+  Widget build(BuildContext context) {
+    final list = ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      children: [
+        PageHeading(title: title, subtitle: subtitle, actions: actions),
+        if (actions.isNotEmpty) const SizedBox(height: 10),
+        for (final child in children) ...[child, const SizedBox(height: 12)],
+      ],
+    );
+    return fadeEdges ? ScrollEdgeFade(child: list) : list;
+  }
 }
 
 class PageHeading extends StatelessWidget {

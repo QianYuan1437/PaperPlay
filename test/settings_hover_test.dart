@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperplay/app_state.dart';
 import 'package:paperplay/models/video_loading.dart';
@@ -56,6 +57,23 @@ void main() {
             home: Scaffold(body: SettingsPage(app: app)),
           ),
         );
+        await tester.pumpAndSettle();
+        final selected = find.byWidgetPredicate(
+          (widget) => widget is ChoiceChip && widget.selected,
+        );
+        expect(
+          find.descendant(
+            of: selected,
+            matching: find.byIcon(Icons.check_rounded),
+          ),
+          findsOneWidget,
+        );
+        final layer = tester.renderObject<RenderRepaintBoundary>(
+          find
+              .ancestor(of: selected, matching: find.byType(RepaintBoundary))
+              .first,
+        );
+        final paints = layer.debugSymmetricPaintCount;
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
         await mouse.addPointer();
         for (final label in ['模糊预览', '启动时自动扫描', '关闭窗口时收起到托盘', '纯音频模式']) {
@@ -63,6 +81,11 @@ void main() {
           await tester.ensureVisible(title);
           await mouse.moveTo(tester.getCenter(title));
           await tester.pumpAndSettle();
+          expect(
+            layer.debugSymmetricPaintCount,
+            paints,
+            reason: 'Hovering $label repainted the selected accent',
+          );
           final ink = find
               .ancestor(of: title, matching: find.byType(InkWell))
               .first;

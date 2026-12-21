@@ -36,44 +36,52 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final cards = <Widget>[
-      SectionCard(
-        key: const ValueKey('settings-appearance'),
-        title: '外观',
-        icon: Icons.palette_outlined,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Expanded(child: Text('显示模式')),
-                RoundedSelect(
-                  value: app.themeMode,
-                  options: const {
-                    ThemeMode.system: '跟随系统',
-                    ThemeMode.light: '浅色',
-                    ThemeMode.dark: '深色',
-                  },
-                  onSelected: (v) {
-                    app.themeMode = v;
-                    app.changed();
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            const Text('主题色'),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                for (final preset in kAccentPresets)
-                  ChoiceChip(
+    final appearance = SectionCard(
+      key: const ValueKey('settings-appearance'),
+      title: '外观',
+      icon: Icons.palette_outlined,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: Text('显示模式')),
+              RoundedSelect(
+                value: app.themeMode,
+                options: const {
+                  ThemeMode.system: '跟随系统',
+                  ThemeMode.light: '浅色',
+                  ThemeMode.dark: '深色',
+                },
+                onSelected: (v) {
+                  app.themeMode = v;
+                  app.changed();
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Text('主题色'),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final preset in kAccentPresets)
+                RepaintBoundary(
+                  child: ChoiceChip(
+                    showCheckmark: false,
                     label: Text(preset.$2),
                     avatar: CircleAvatar(
                       backgroundColor: Color(preset.$1),
                       radius: 8,
+                      child: app.accent == preset.$1
+                          ? const Icon(
+                              Icons.check_rounded,
+                              size: 14,
+                              color: Colors.white,
+                            )
+                          : null,
                     ),
                     selected: app.accent == preset.$1,
                     onSelected: (_) {
@@ -81,217 +89,223 @@ class _SettingsPageState extends State<SettingsPage> {
                       app.changed();
                     },
                   ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              title: const Text('模糊预览'),
-              value: app.blurPreviews,
-              onChanged: (value) {
-                app.blurPreviews = value;
-                app.changed();
-              },
-            ),
-          ],
-        ),
-      ),
-      SectionCard(
-        title: '媒体来源',
-        icon: Icons.folder_open_rounded,
-        trailing: OutlinedButton.icon(
-          onPressed: () async {
-            final value = await FilePicker.platform.getDirectoryPath(
-              dialogTitle: '选择 Steam 根目录、库目录或 431960 文件夹',
-            );
-            if (value != null && !app.manualRoots.contains(value)) {
-              app.manualRoots.add(value);
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            title: const Text('模糊预览'),
+            value: app.blurPreviews,
+            onChanged: (value) {
+              app.blurPreviews = value;
               app.changed();
-              await app.scan();
-            }
-          },
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('订阅目录'),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const Expanded(child: Text('订阅库默认排序')),
-                RoundedSelect(
-                  key: const ValueKey('subscription-default-sort'),
-                  value: app.subscriptionSort,
-                  options: librarySortOptions,
-                  onSelected: (value) {
-                    app.subscriptionSort = value;
-                    app.changed();
-                  },
+            },
+          ),
+          AppearanceOptions(app: app),
+        ],
+      ),
+    );
+    final sources = SectionCard(
+      title: '媒体来源',
+      icon: Icons.folder_open_rounded,
+      trailing: OutlinedButton.icon(
+        onPressed: () async {
+          final value = await FilePicker.platform.getDirectoryPath(
+            dialogTitle: '选择 Steam 根目录、库目录或 431960 文件夹',
+          );
+          if (value != null && !app.manualRoots.contains(value)) {
+            app.manualRoots.add(value);
+            app.changed();
+            await app.scan();
+          }
+        },
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: const Text('订阅目录'),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: Text('订阅库默认排序')),
+              RoundedSelect(
+                key: const ValueKey('subscription-default-sort'),
+                value: app.subscriptionSort,
+                options: librarySortOptions,
+                onSelected: (value) {
+                  app.subscriptionSort = value;
+                  app.changed();
+                },
+              ),
+            ],
+          ),
+          if (app.detectedRoots.isEmpty && app.manualRoots.isEmpty)
+            const Text('尚未检测到目录，可添加 Steam 根目录或 431960 文件夹。'),
+          ExpansionTile(
+            shape: const Border(),
+            collapsedShape: const Border(),
+            tilePadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 4,
+            ),
+            title: Text(
+              '订阅目录（${app.detectedRoots.length + app.manualRoots.length}）',
+            ),
+            children: [
+              for (final root in app.detectedRoots)
+                ListTile(
+                  leading: const Icon(
+                    Icons.check_circle_outline_rounded,
+                    size: 20,
+                  ),
+                  title: SelectableText(root),
                 ),
-              ],
-            ),
-            if (app.detectedRoots.isEmpty && app.manualRoots.isEmpty)
-              const Text('尚未检测到目录，可添加 Steam 根目录或 431960 文件夹。'),
-            ExpansionTile(
-              tilePadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 4,
-              ),
-              title: Text(
-                '订阅目录（${app.detectedRoots.length + app.manualRoots.length}）',
-              ),
-              children: [
-                for (final root in app.detectedRoots)
-                  ListTile(
-                    leading: const Icon(
-                      Icons.check_circle_outline_rounded,
-                      size: 20,
-                    ),
-                    title: SelectableText(root),
+              for (final root in app.manualRoots)
+                ListTile(
+                  leading: const Icon(Icons.folder_outlined, size: 20),
+                  title: SelectableText(root),
+                  trailing: IconButton(
+                    tooltip: '移除扫描目录',
+                    onPressed: () {
+                      app.manualRoots.remove(root);
+                      app.changed();
+                    },
+                    icon: const Icon(Icons.close_rounded),
                   ),
-                for (final root in app.manualRoots)
-                  ListTile(
-                    leading: const Icon(Icons.folder_outlined, size: 20),
-                    title: SelectableText(root),
-                    trailing: IconButton(
-                      tooltip: '移除扫描目录',
-                      onPressed: () {
-                        app.manualRoots.remove(root);
-                        app.changed();
-                      },
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ),
-              ],
-            ),
-            ExpansionTile(
-              key: const ValueKey('local-source-folders'),
-              title: Text('本地文件夹（${app.localRoots.length}）'),
-              children: [
-                for (final root in app.localRoots)
-                  ListTile(
-                    title: Text(root),
-                    trailing: IconButton(
-                      tooltip: '移除本地文件夹',
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () async {
-                        final confirmed = await showDialog<bool>(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                            title: const Text('移除本地文件夹？'),
-                            content: Text(
-                              '$root\n\n移除来源及仅由此目录导入的媒体记录，磁盘文件和播放队列保持不变。',
-                            ),
-                            actions: [
-                              OutlinedButton(
-                                onPressed: () => Navigator.pop(context, false),
-                                child: const Text('取消'),
-                              ),
-                              FilledButton(
-                                onPressed: () => Navigator.pop(context, true),
-                                child: const Text('移除'),
-                              ),
-                            ],
+                ),
+            ],
+          ),
+          ExpansionTile(
+            shape: const Border(),
+            collapsedShape: const Border(),
+            key: const ValueKey('local-source-folders'),
+            title: Text('本地文件夹（${app.localRoots.length}）'),
+            children: [
+              for (final root in app.localRoots)
+                ListTile(
+                  title: Text(root),
+                  trailing: IconButton(
+                    tooltip: '移除本地文件夹',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (context) => AlertDialog(
+                          title: const Text('移除本地文件夹？'),
+                          content: Text(
+                            '$root\n\n移除来源及仅由此目录导入的媒体记录，磁盘文件和播放队列保持不变。',
                           ),
-                        );
-                        if (confirmed == true) app.removeLocalRoot(root);
-                      },
-                    ),
+                          actions: [
+                            OutlinedButton(
+                              onPressed: () => Navigator.pop(context, false),
+                              child: const Text('取消'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(context, true),
+                              child: const Text('移除'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed == true) app.removeLocalRoot(root);
+                    },
                   ),
-                OutlinedButton.icon(
-                  onPressed: app.busy
-                      ? null
-                      : () => importFiles(app, folder: true),
-                  icon: const Icon(Icons.create_new_folder_outlined, size: 18),
-                  label: const Text('添加本地文件夹'),
                 ),
-                const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: app.busy
+                    ? null
+                    : () => importFiles(app, folder: true),
+                icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+                label: const Text('添加本地文件夹'),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+          SwitchListTile(
+            title: const Text('启动时自动扫描'),
+            subtitle: app.lastScan == null
+                ? null
+                : Text(
+                    '最近扫描：${app.lastScan!.toLocal().toString().split('.').first}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+            value: app.autoScan,
+            onChanged: (v) {
+              app.autoScan = v;
+              app.changed();
+            },
+          ),
+          if (app.warnings.isNotEmpty)
+            ExpansionTile(
+              title: Text('${app.warnings.length} 条扫描提示'),
+              children: [
+                for (final warning in app.warnings.take(100))
+                  ListTile(dense: true, title: SelectableText(warning)),
               ],
             ),
-            SwitchListTile(
-              title: const Text('启动时自动扫描'),
-              value: app.autoScan,
-              onChanged: (v) {
-                app.autoScan = v;
-                app.changed();
-              },
-            ),
-            if (app.lastScan != null)
-              Text(
-                '最近扫描：${app.lastScan!.toLocal().toString().split('.').first}',
-                style: const TextStyle(fontSize: 12),
-              ),
-            if (app.warnings.isNotEmpty)
-              ExpansionTile(
-                title: Text('${app.warnings.length} 条扫描提示'),
-                children: [
-                  for (final warning in app.warnings.take(100))
-                    ListTile(dense: true, title: SelectableText(warning)),
-                ],
-              ),
-          ],
-        ),
+        ],
       ),
-      SectionCard(
-        key: const ValueKey('settings-window'),
-        title: '窗口与后台播放',
-        icon: Icons.desktop_windows_outlined,
-        child: Column(
-          children: [
-            ListenableBuilder(
-              listenable: app.playback,
-              builder: (context, _) => SwitchListTile(
-                key: const ValueKey('remember-progress'),
-                title: const Text('记忆播放进度'),
-                value: app.playback.progress.enabled,
-                onChanged: app.playback.setRememberProgress,
-              ),
+    );
+    final window = SectionCard(
+      key: const ValueKey('settings-window'),
+      title: '窗口与后台播放',
+      icon: Icons.desktop_windows_outlined,
+      child: Column(
+        children: [
+          ListenableBuilder(
+            listenable: app.playback,
+            builder: (context, _) => SwitchListTile(
+              key: const ValueKey('remember-progress'),
+              title: const Text('记忆播放进度'),
+              value: app.playback.progress.enabled,
+              onChanged: app.playback.setRememberProgress,
             ),
-            SwitchListTile(
-              key: const ValueKey('settings-privacy-mode'),
-              title: const Tooltip(
-                message: '始终隐藏托盘提示中的媒体名称',
-                child: Text('隐私模式'),
-              ),
-              value: app.privacyMode,
-              onChanged: (value) {
-                app.privacyMode = value;
-                app.changed();
-              },
+          ),
+          SwitchListTile(
+            key: const ValueKey('settings-privacy-mode'),
+            title: const Tooltip(
+              message: '始终隐藏托盘提示中的媒体名称',
+              child: Text('隐私模式'),
             ),
-            SwitchListTile(
-              key: const ValueKey('settings-blur-titles'),
-              title: const Tooltip(
-                message: '遮住媒体库、队列和播放器中的媒体标题，并隐藏托盘中的名称',
-                child: Text('模糊预览时同时模糊标题'),
-              ),
-              value: app.blurTitles,
-              onChanged: (value) {
-                app.blurTitles = value;
-                app.changed();
-              },
+            value: app.privacyMode,
+            onChanged: (value) {
+              app.privacyMode = value;
+              app.changed();
+            },
+          ),
+          SwitchListTile(
+            key: const ValueKey('settings-blur-titles'),
+            title: const Tooltip(
+              message: '遮住媒体库、队列和播放器中的媒体标题，并隐藏托盘中的名称',
+              child: Text('模糊预览时同时模糊标题'),
             ),
-            SwitchListTile(
-              title: const Text('关闭窗口时收起到托盘'),
-              value: app.closeToTray,
-              onChanged: (v) {
-                app.closeToTray = v;
-                app.changed();
-              },
+            value: app.blurTitles,
+            onChanged: (value) {
+              app.blurTitles = value;
+              app.changed();
+            },
+          ),
+          SwitchListTile(
+            title: const Text('关闭窗口时收起到托盘'),
+            value: app.closeToTray,
+            onChanged: (v) {
+              app.closeToTray = v;
+              app.changed();
+            },
+          ),
+          ListenableBuilder(
+            listenable: app.playback,
+            builder: (context, _) => SwitchListTile(
+              key: const ValueKey('settings-audio-only'),
+              title: const Text('纯音频模式'),
+              value: app.playback.audioOnly,
+              onChanged: app.playback.setAudioOnly,
             ),
-            ListenableBuilder(
-              listenable: app.playback,
-              builder: (context, _) => SwitchListTile(
-                key: const ValueKey('settings-audio-only'),
-                title: const Text('纯音频模式'),
-                value: app.playback.audioOnly,
-                onChanged: app.playback.setAudioOnly,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
-      _AboutCard(key: aboutKey, app: app),
-    ];
+    );
+    final about = _AboutCard(key: aboutKey, app: app);
     Widget column(List<Widget> children) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -306,6 +320,7 @@ class _SettingsPageState extends State<SettingsPage> {
         visualDensity: VisualDensity.standard,
       ),
       child: PageFrame(
+        fadeEdges: true,
         title: '偏好设置',
         subtitle: '外观、媒体来源与软件更新。',
         children: [
@@ -316,35 +331,34 @@ class _SettingsPageState extends State<SettingsPage> {
                 icon: Icons.speed_rounded,
                 child: PerformanceOptions(app: app),
               );
-              final appearance = SectionCard(
-                title: '窗口材质与动效',
-                icon: Icons.blur_on_rounded,
-                child: AppearanceOptions(app: app),
-              );
               if (constraints.maxWidth < 700) {
                 return column([
-                  cards[0],
-                  cards[2],
-                  cards[1],
-                  performance,
                   appearance,
-                  cards[3],
+                  window,
+                  sources,
+                  performance,
+                  about,
                 ]);
               }
-              Widget pair(Widget left, Widget right) => IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+              return column([
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: appearance),
+                      const SizedBox(width: 12),
+                      Expanded(child: window),
+                    ],
+                  ),
+                ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: left),
+                    Expanded(child: performance),
                     const SizedBox(width: 12),
-                    Expanded(child: right),
+                    Expanded(child: column([sources, about])),
                   ],
                 ),
-              );
-              return column([
-                pair(cards[0], cards[2]),
-                pair(cards[1], cards[3]),
-                pair(performance, appearance),
               ]);
             },
           ),
@@ -396,8 +410,15 @@ class _AboutCard extends StatelessWidget {
                 onPressed: app.updates.status == UpdateStatus.checking
                     ? null
                     : app.updates.check,
-                child: Text(
-                  app.updates.status == UpdateStatus.checking ? '检查中…' : '检查更新',
+                child: Tooltip(
+                  message: '检查更新',
+                  child: Text(switch (app.updates.status) {
+                    UpdateStatus.checking => '检查中…',
+                    UpdateStatus.current => 'v${app.updates.currentVersion}',
+                    UpdateStatus.available =>
+                      '需要更新 · v${app.updates.latestVersion}',
+                    UpdateStatus.idle || UpdateStatus.failed => '检查更新',
+                  }),
                 ),
               ),
               if (app.updates.status == UpdateStatus.available)
@@ -410,7 +431,7 @@ class _AboutCard extends StatelessWidget {
                 ),
             ],
           ),
-          if (app.updates.status != UpdateStatus.idle) ...[
+          if (app.updates.status == UpdateStatus.failed) ...[
             const SizedBox(height: 10),
             Text(app.updates.message, key: const ValueKey('update-status')),
           ],

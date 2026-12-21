@@ -11,6 +11,7 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PageFrame(
+    fadeEdges: true,
     title: '让收藏，重新流动。',
     subtitle: '订阅与本地影音，一处浏览，自在播放。',
     children: [

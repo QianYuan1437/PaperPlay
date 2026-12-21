@@ -1,4 +1,7 @@
 import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart';
+import 'package:paperplay/ui/queue_page.dart';
 import 'package:paperplay/services/steam_scanner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,6 +74,12 @@ class _Playback extends ChangeNotifier implements PlaybackController {
   PlayMode mode = PlayMode.repeatAll;
   @override
   bool audioOnly = false;
+  @override
+  Future<void> setAudioOnly(bool value) async {
+    audioOnly = value;
+    notifyListeners();
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -332,19 +341,94 @@ void main() {
     },
   );
   testWidgets(
+    'queue scrollbar stays inside its rounded card and scrolling leaves audio toggle unchanged',
+    (tester) async {
+      final playback = _Playback();
+      playback.queue.addAll([
+        for (var i = 0; i < 40; i++)
+          MediaEntry(
+            path: 'sample$i.mp4',
+            title: 'Video $i',
+            source: MediaSource.local,
+          ),
+      ]);
+      final app = AppState(_Store({}), playback);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(
+            Brightness.dark,
+            opacity: 0.7,
+          ).copyWith(platform: TargetPlatform.windows),
+          home: Scaffold(body: QueuePage(app: app)),
+        ),
+      );
+      final list = find.byType(ReorderableListView);
+      final card = find.ancestor(of: list, matching: find.byType(Card));
+      final scrollbar = find.descendant(
+        of: list,
+        matching: find.byType(Scrollbar),
+      );
+      final frame = tester.getRect(card);
+      final track = tester.getRect(scrollbar);
+      expect(track.top, greaterThan(frame.top));
+      expect(track.bottom, lessThan(frame.bottom));
+      expect(track.right, lessThan(frame.right));
+      expect(tester.widget<Card>(card).clipBehavior, Clip.antiAlias);
+      final toggle = find.byKey(const ValueKey('queue-audio-toggle'));
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      final chip = tester.widget<FilterChip>(
+        find.descendant(of: toggle, matching: find.byType(FilterChip)),
+      );
+      expect(chip.selected, isTrue);
+      expect(chip.showCheckmark, isFalse);
+      final boundary = tester.renderObject<RenderRepaintBoundary>(toggle);
+      Future<List<int>?> capture() => tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final bytes = await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        image.dispose();
+        return bytes!.buffer.asUint8List();
+      });
+      final before = await capture();
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(of: list, matching: find.byType(Scrollable)),
+      );
+      for (final offset in [100.0, scroll.position.maxScrollExtent, 0.0]) {
+        scroll.position.jumpTo(offset);
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(await capture(), orderedEquals(before!));
+      }
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(playback.audioOnly, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+      app.dispose();
+      playback.dispose();
+    },
+  );
+  testWidgets(
     'settings controls save sort/bookmarks; sources and update action share compact cards',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1040, 1000));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final store = _Store({'performanceEnabled': false});
       final playback = _Playback();
+      var remoteVersion = 'v1.0.0';
       final app = AppState(
         store,
         playback,
-        updates: UpdateService(fetch: () async => {'tag_name': 'v99.0.0'}),
+        updates: UpdateService(
+          currentVersion: '1.0.0',
+          fetch: () async => {'tag_name': remoteVersion},
+        ),
       );
       await app.initialize();
       app.localRoots.add('C:/Music');
+      app.detectedRoots.add('D:/Steam');
+      app.lastScan = DateTime(2026, 12, 20, 20, 23, 52);
+      app.windowEffect = 'transparent';
       await tester.pumpWidget(
         MaterialApp(
           theme: buildTheme(Brightness.light),
@@ -357,9 +441,38 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.byType(ScrollEdgeFade), findsOneWidget);
+      final appearance = find.byKey(const ValueKey('settings-appearance'));
+      for (final label in ['窗口材质', '背景不透明度', '减少界面动效']) {
+        expect(
+          find.descendant(of: appearance, matching: find.text(label)),
+          findsOneWidget,
+        );
+      }
+      expect(find.text('窗口材质与动效'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.widgetWithText(SwitchListTile, '启动时自动扫描'),
+          matching: find.text('最近扫描：2026-12-20 20:23:52'),
+        ),
+        findsOneWidget,
+      );
+      for (final tile in tester.widgetList<ExpansionTile>(
+        find.byType(ExpansionTile),
+      )) {
+        expect(tile.shape, const Border());
+        expect(tile.collapsedShape, const Border());
+      }
+      final subscriptions = find.text('订阅目录（1）');
+      await tester.ensureVisible(subscriptions);
+      await tester.pumpAndSettle();
+      await tester.tap(subscriptions);
+      await tester.pumpAndSettle();
+      expect(find.text('D:/Steam'), findsOneWidget);
       expect(app.blurTitles, isFalse);
       final titles = find.byKey(const ValueKey('settings-blur-titles'));
       await tester.ensureVisible(titles);
+      await tester.pumpAndSettle();
       await tester.tap(titles);
       await tester.pumpAndSettle();
       expect(store.data['blurTitles'], isTrue);
@@ -380,11 +493,13 @@ void main() {
       expect(store.data['subscriptionSort'], 'size');
       final roots = find.byKey(const ValueKey('local-source-folders'));
       await tester.ensureVisible(roots);
+      await tester.pumpAndSettle();
       await tester.tap(roots);
       await tester.pumpAndSettle();
       expect(find.text('添加本地文件夹'), findsOneWidget);
       final remove = find.byTooltip('移除本地文件夹');
       await tester.ensureVisible(remove);
+      await tester.pumpAndSettle();
       await tester.tap(remove);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, '移除'));
@@ -401,7 +516,19 @@ void main() {
       expect(find.text('软件更新'), findsNothing);
       await tester.tap(check);
       await tester.pumpAndSettle();
-      expect(find.text('发现新版本 v99.0.0'), findsOneWidget);
+      expect(
+        find.descendant(of: check, matching: find.text('v1.0.0')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('update-status')), findsNothing);
+      remoteVersion = 'v99.0.0';
+      await tester.tap(check);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: check, matching: find.text('需要更新 · v99.0.0')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('update-status')), findsNothing);
       expect(find.text('查看并下载更新'), findsOneWidget);
       final restored = AppState(store, _Playback());
       await restored.initialize();

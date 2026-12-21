@@ -12,6 +12,7 @@ import 'queue_page.dart';
 import 'settings_page.dart';
 import 'performance_page.dart';
 import 'brand_icon.dart';
+import 'audio_only_toggle.dart';
 import 'blur_toggle.dart';
 import 'widgets.dart';
 
@@ -109,22 +110,11 @@ class _AppShellState extends State<AppShell> {
               padding: const EdgeInsets.only(top: 4, right: 8),
               child: ListenableBuilder(
                 listenable: app.playback,
-                builder: (context, _) => RepaintBoundary(
-                  child: FilterChip(
-                    key: const ValueKey('global-audio-toggle'),
-                    showCheckmark: false,
-                    visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    labelPadding: const EdgeInsets.symmetric(horizontal: 3),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    label: const Text('纯音频'),
-                    selected: app.playback.audioOnly,
-                    avatar: const Icon(Icons.headphones_rounded, size: 16),
-                    onSelected: app.playback.setAudioOnly,
-                  ),
+                builder: (context, _) => AudioOnlyToggle(
+                  key: const ValueKey('global-audio-toggle'),
+                  label: '纯音频',
+                  selected: app.playback.audioOnly,
+                  onSelected: app.playback.setAudioOnly,
                 ),
               ),
             ),

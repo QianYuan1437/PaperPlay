@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:paperplay/services/update_service.dart';
 import 'package:paperplay/ui/blur_toggle.dart';
+import 'package:paperplay/ui/widgets.dart' show ScrollEdgeFade;
 import 'package:paperplay/ui/performance_page.dart';
 import 'package:paperplay/ui/player_view.dart';
 import 'package:paperplay/ui/playback_timeline.dart';
@@ -289,6 +290,7 @@ void main() {
             );
           }
           if (label == '概览') {
+            expect(find.byType(ScrollEdgeFade), findsOneWidget);
             final cards = [
               for (var i = 1; i <= 4; i++)
                 tester.getSize(find.byKey(ValueKey('overview-card-$i'))).height,
@@ -424,13 +426,16 @@ void main() {
       expect(app.blurPreviews, isTrue);
       await tester.tap(find.byKey(const ValueKey('sidebar-version')));
       await tester.pumpAndSettle();
-      expect(find.text('发现新版本 v1.1.1'), findsOneWidget);
+      expect(find.text('需要更新 · v1.1.1'), findsOneWidget);
       expect(find.text('查看并下载更新'), findsOneWidget);
       await tester.ensureVisible(find.text('关于 PaperPlay'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('sidebar-version')));
       await tester.pumpAndSettle();
-      expect(find.text('检查更新').hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('settings-updates')).hitTestable(),
+        findsOneWidget,
+      );
       await tester.tap(find.byType(BlurToggle).first);
       await tester.pumpAndSettle();
       expect(app.blurPreviews, isFalse);
