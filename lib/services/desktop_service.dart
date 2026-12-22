@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 import '../app_state.dart';
+import '../models/icon_palette.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'window_layout.dart';
 import 'window_appearance.dart';
@@ -16,8 +17,8 @@ class DesktopService with WindowListener, TrayListener, WidgetsBindingObserver {
   bool _quitting = false;
   bool _disposed = false;
   bool? displayedPlaying;
-  bool? _requestedPlaying;
-  String? _requestedTitle;
+  (bool, IconPalette, String)? _requestedIndicator;
+  IconPalette? displayedPalette;
   Future<void> _indicatorUpdates = Future.value();
   final _appearance = WindowAppearance();
   bool? _backgroundVideoRequested;
@@ -49,25 +50,28 @@ class DesktopService with WindowListener, TrayListener, WidgetsBindingObserver {
     });
     windowManager.addListener(this);
     WidgetsBinding.instance.addObserver(this);
-    app.addListener(_onSettingsChanged);
-    _onSettingsChanged();
     await windowManager.setPreventClose(true);
     // Keep taskbar hover captions independent of the current media metadata.
     await windowManager.setTitle('PaperPlay');
     try {
       await trayManager.setIcon(
-        Platform.isLinux ? 'assets/logo.png' : 'assets/tray.ico',
+        app.iconPalette.asset(
+          playing: app.playback.playing,
+          windows: Platform.isWindows,
+        ),
       );
       if (Platform.isWindows) {
         await trayManager.setToolTip('PaperPlay · 你的私人影音库');
       }
       trayManager.addListener(this);
       trayReady = true;
-      await syncPlaybackIndicator();
-      app.playback.addListener(_onPlaybackChanged);
     } catch (e) {
       app.message = '托盘初始化失败，将保留任务栏窗口：$e';
     }
+    app.addListener(_onSettingsChanged);
+    app.playback.addListener(_onPlaybackChanged);
+    _onSettingsChanged();
+    await _indicatorUpdates;
   }
 
   void _onSettingsChanged() {
@@ -113,25 +117,36 @@ class DesktopService with WindowListener, TrayListener, WidgetsBindingObserver {
   }
 
   Future<void> syncPlaybackIndicator() {
-    if (!trayReady || _quitting || _disposed) return Future.value();
+    if (_quitting || _disposed) return Future.value();
     final playing = app.playback.playing;
     final title = app.privacyMode || app.titlesHidden
         ? ''
         : app.playback.current?.title ?? '你的私人影音库';
-    if (_requestedPlaying == playing && _requestedTitle == title) {
-      return _indicatorUpdates;
-    }
-    _requestedPlaying = playing;
-    _requestedTitle = title;
+    final palette = app.iconPalette;
+    final request = (playing, palette, title);
+    if (_requestedIndicator == request) return _indicatorUpdates;
+    _requestedIndicator = request;
     _indicatorUpdates = _indicatorUpdates
         .then((_) async {
           if (_quitting || _disposed) return;
-          if (_requestedPlaying != playing || _requestedTitle != title) return;
-          final icon = Platform.isLinux
-              ? (playing ? 'assets/logo_playing.png' : 'assets/logo.png')
-              : (playing ? 'assets/tray_playing.ico' : 'assets/tray.ico');
-          await trayManager.setIcon(icon);
-          if (Platform.isWindows) await windowManager.setIcon(icon);
+          if (_requestedIndicator != request) return;
+          if (displayedPlaying != playing || displayedPalette != palette) {
+            final icon = palette.asset(
+              playing: playing,
+              windows: Platform.isWindows,
+            );
+            await windowManager.setIcon(icon);
+            if (trayReady) await trayManager.setIcon(icon);
+            if (Platform.isWindows && displayedPalette != palette) {
+              await PerformanceMonitor.channel.invokeMethod<void>(
+                'setIconPalette',
+                palette.index,
+              );
+            }
+            displayedPalette = palette;
+            displayedPlaying = playing;
+          }
+          if (!trayReady) return;
           if (Platform.isWindows) {
             await trayManager.setToolTip(
               'PaperPlay · ${playing ? '正在播放' : '已暂停'}'
@@ -151,10 +166,9 @@ class DesktopService with WindowListener, TrayListener, WidgetsBindingObserver {
               ],
             ),
           );
-          displayedPlaying = playing;
         })
         .catchError((Object error) {
-          _requestedPlaying = null;
+          _requestedIndicator = null;
           app.message = '状态图标更新失败：$error';
         });
     return _indicatorUpdates;

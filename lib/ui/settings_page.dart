@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app_state.dart';
 import '../app_info.dart';
 import '../models/library_sort.dart';
+import '../models/icon_palette.dart';
 import '../services/update_service.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -93,6 +94,47 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 8),
+          ListTile(
+            title: const Text('图标配色'),
+            trailing: MenuAnchor(
+              menuChildren: [
+                for (final palette in IconPalette.values)
+                  MenuItemButton(
+                    leadingIcon: Image.asset(
+                      palette.asset(),
+                      width: 24,
+                      height: 24,
+                    ),
+                    onPressed: () {
+                      if (app.iconPalette == palette) return;
+                      app.iconPalette = palette;
+                      app.changed();
+                    },
+                    child: Text(palette.label),
+                  ),
+              ],
+              builder: (context, controller, _) => OutlinedButton(
+                key: const ValueKey('icon-palette'),
+                onPressed: () =>
+                    controller.isOpen ? controller.close() : controller.open(),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Image.asset(
+                      app.iconPalette.asset(),
+                      width: 24,
+                      height: 24,
+                      gaplessPlayback: true,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(app.iconPalette.label),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.expand_more_rounded, size: 18),
+                  ],
+                ),
+              ),
+            ),
+          ),
           SwitchListTile(
             title: const Text('模糊预览'),
             value: app.blurPreviews,
@@ -401,6 +443,11 @@ class _AboutCard extends StatelessWidget {
                 onPressed: () => showLicensePage(
                   context: context,
                   applicationName: 'PaperPlay',
+                  applicationIcon: Image.asset(
+                    app.iconPalette.asset(),
+                    width: 52,
+                    height: 52,
+                  ),
                   applicationVersion: appVersion,
                 ),
                 child: const Text('开源许可'),

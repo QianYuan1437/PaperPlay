@@ -149,7 +149,11 @@ class _AppShellState extends State<AppShell> {
                     child: Column(
                       children: [
                         const SizedBox(height: 20),
-                        BrandIcon(playback: app.playback, size: 32),
+                        BrandIcon(
+                          playback: app.playback,
+                          palette: app.iconPalette,
+                          size: 32,
+                        ),
                         const SizedBox(height: 4),
                         const Text(
                           'PaperPlay',

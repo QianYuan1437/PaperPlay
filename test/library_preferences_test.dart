@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:paperplay/app_state.dart';
 import 'package:paperplay/models/media_entry.dart';
+import 'package:paperplay/models/icon_palette.dart';
 import 'package:paperplay/models/queue_order.dart';
 import 'package:paperplay/models/video_loading.dart';
 import 'package:paperplay/services/library_store.dart';
@@ -450,6 +451,26 @@ void main() {
         );
       }
       expect(find.text('窗口材质与动效'), findsNothing);
+      expect(app.iconPalette, IconPalette.wave);
+      final accent = app.accent;
+      final palette = find.byKey(const ValueKey('icon-palette'));
+      await tester.tap(palette);
+      await tester.pumpAndSettle();
+      for (final color in IconPalette.values) {
+        expect(
+          find.widgetWithText(MenuItemButton, color.label),
+          findsOneWidget,
+        );
+      }
+      await tester.tap(find.widgetWithText(MenuItemButton, '青碧'));
+      await tester.pumpAndSettle();
+      expect(app.iconPalette, IconPalette.mint);
+      expect(app.accent, accent);
+      expect(store.data['iconPalette'], 'mint');
+      expect(
+        find.descendant(of: palette, matching: find.text('青碧')),
+        findsOneWidget,
+      );
       expect(
         find.descendant(
           of: find.widgetWithText(SwitchListTile, '启动时自动扫描'),
@@ -533,6 +554,7 @@ void main() {
       final restored = AppState(store, _Playback());
       await restored.initialize();
       expect(restored.subscriptionSort, 'size');
+      expect(restored.iconPalette, IconPalette.mint);
       expect(restored.blurTitles, isTrue);
       expect(restored.playback.progress.enabled, isFalse);
       restored.playback.dispose();

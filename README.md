@@ -17,7 +17,9 @@ Windows / Ubuntu 24.04 上的 **Wallpaper Engine 视频订阅管理器与本地�
 - **后台优化**：默认最小化/收起后停止视频解码、音频继续，恢复窗口时恢复视频；主动选择的纯音频模式保持不变。可配置闲置封面缓存释放与 32 / 64 / 128 MB 缓存上限（不包含仍在显示的图像与播放器内存）。
 - **窗口材质**：纯色、透明、亚克力、云母，背景不透明度与减少动效；性能页与设置共用配置。亚克力需要 Windows 10 1803+，云母需要 Windows 11，旧系统自动回退纯色。系统透明效果/节能策略可能影响材质呈现。
 - **检查更新**：设置中手动检查 GitHub 最新正式 Release；点击侧栏版本号可直接跳转并检查，发现更新后打开发布页下载；匿名 API 限流时自动使用官方 Release 页面作为备用检查路径。
-- **统一图标**：浅黄色背景、透明外缘、双齿轮轮廓与放大播放符号。应用内、任务栏与托盘图标按播放引擎状态显示三角 / 暂停；桌面快捷方式使用静态品牌图标。
+- **统一图标**：白瓷声波图标提供原色、靛蓝、青碧、紫罗兰、樱桃和冰川六套配色。在「设置 → 外观 → 图标配色」中选择，界面主题色保持独立。侧栏、运行中的窗口和托盘在播放时显示暂停符号。Windows 默认桌面与开始菜单快捷方式使用所选配色的静态声波。官网演示的配色单独保存在浏览器中。
+
+开发时如需重新生成图标，在安装 Chrome 后运行 `npm ci --prefix tool/pages-tests` 和 `node tool/generate_icons.cjs`。
 
 ## v1.0.19
 
@@ -101,7 +103,7 @@ Windows / Ubuntu 24.04 上的 **Wallpaper Engine 视频订阅管理器与本地�
 
 ## v1.0.3
 
-程序和开始菜单/桌面快捷方式统一使用稳定的 Windows 应用标识，固定图标来自 EXE 内嵌资源；覆盖升级保留原安装目录和快捷方式路径。启动资源使用 EXE 所在目录的绝对路径。
+程序和开始菜单/桌面快捷方式统一使用稳定的 Windows 应用标识，固定图标来自 EXE 内嵌资源。系统可能缓存已固定的图标。Ubuntu 启动器使用默认配色。覆盖升级保留原安装目录和快捷方式路径。启动资源使用 EXE 所在目录的绝对路径。
 
 推荐直接运行新版安装包进行覆盖升级。若之前已卸载或移动便携版目录，旧固定项可能仍指向已删除的入口：安装后如仍显示白色图标，请取消固定旧项，再从「开始 → 所有应用 → PaperPlay」重新固定一次。程序不会修改 Windows 开始菜单的内部固定项数据库。
 
@@ -138,7 +140,7 @@ flutter test integration_test/video_switch_surface_test.dart -d windows
 flutter test integration_test/video_transition_test.dart -d windows
 flutter test integration_test/large_resume_test.dart -d windows
 flutter build windows --release
-./tool/package.ps1 -Version 1.1.5
+./tool/package.ps1 -Version 1.1.6
 ```
 
 保留 `windows/` 与 `linux/` 桌面平台；Pages 是独立静态介绍站，不是 Flutter Web。测试视频由 FFmpeg 的 `testsrc2` 与 `sine` 合成，不包含用户订阅内容。
@@ -176,7 +178,7 @@ PaperPlay 与 Valve / Wallpaper Engine 无隶属关系，不分发用户媒体�
 
 ## Ubuntu 24.04 amd64
 
-使用 `sudo apt install ./PaperPlay-1.1.5-ubuntu-24.04-amd64.deb` 安装。tar.gz 用户需安装 libvulkan1、libmpv2、libgtk-3-0t64、libayatana-appindicator3-1、libkeybinder-3.0-0、xdg-desktop-portal 及桌面对应的 portal 后端。支持原生 Steam、Flatpak、Snap 本地订阅目录与手动添加目录。
+使用 `sudo apt install ./PaperPlay-1.1.6-ubuntu-24.04-amd64.deb` 安装。tar.gz 用户需安装 libvulkan1、libmpv2、libgtk-3-0t64、libayatana-appindicator3-1、libkeybinder-3.0-0、xdg-desktop-portal 及桌面对应的 portal 后端。支持原生 Steam、Flatpak、Snap 本地订阅目录与手动添加目录。
 
 Linux 支持纯色及透明窗口，含统一标题栏、八方向缩放和列表边缘透明渐变。GNOME / Wayland 的桌面背景模糊需要 [Blur my Shell](https://extensions.gnome.org/extension/3193/blur-my-shell/)：安装与当前 GNOME 版本匹配的扩展，在扩展的 Applications 中启用应用模糊，并把 PaperPlay（`io.github.qianyuan1437.paperplay`）加入名单；应用内选择「亚克力（桌面扩展）」并调整背景不透明度。未配置扩展时只提供透明，不会假装已启用桌面模糊。GPU 优先读取 Intel/AMD DRM 进程计数，NVIDIA 使用 NVML；驱动仅提供整卡数据时卡片标注「整卡」，不伪装为进程占用。GNOME 托盘需要 Ubuntu AppIndicators 扩展。X11 路径由 CI 验证，Wayland 仍需实机验证。
 

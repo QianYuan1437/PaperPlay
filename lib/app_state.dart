@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:flutter/material.dart';
 import 'models/media_entry.dart';
+import 'models/icon_palette.dart';
 import 'models/queue_order.dart';
 import 'models/video_loading.dart';
 import 'models/library_sort.dart';
@@ -47,6 +48,7 @@ class AppState extends ChangeNotifier {
   final List<SavedPlaylist> playlists = [];
   ThemeMode themeMode = ThemeMode.system;
   int accent = kDefaultAccent;
+  IconPalette iconPalette = IconPalette.wave;
   bool closeToTray = true;
   bool privacyMode = false;
   bool autoScan = true;
@@ -97,6 +99,7 @@ class AppState extends ChangeNotifier {
           (e) => SavedPlaylist.fromJson(Map<String, dynamic>.from(e as Map)),
         ),
       );
+      iconPalette = IconPalette.restore(data['iconPalette']);
       accent = data['accent'] as int? ?? kDefaultAccent;
       themeMode = ThemeMode.values.byName(data['theme'] as String? ?? 'system');
       closeToTray = data['closeToTray'] as bool? ?? true;
@@ -169,6 +172,7 @@ class AppState extends ChangeNotifier {
     'favorites': favorites.toList(),
     'playlists': playlists.map((e) => e.toJson()).toList(),
     'accent': accent,
+    'iconPalette': iconPalette.name,
     'theme': themeMode.name,
     'closeToTray': closeToTray,
     'privacyMode': privacyMode,

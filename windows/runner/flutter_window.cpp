@@ -36,6 +36,17 @@ bool FlutterWindow::OnCreate() {
       flutter_controller_->engine()->messenger(), "paperplay/metrics",
       &flutter::StandardMethodCodec::GetInstance());
   metrics_channel_->SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() == "setIconPalette") {
+      const auto* index = call.arguments() ? std::get_if<int32_t>(call.arguments()) : nullptr;
+      if (!index || *index < 0 || *index >= paperplay::kPaletteCount) {
+        result->Error("invalid_argument", "Unknown icon palette");
+        return;
+      }
+      paperplay::SetWindowIdentity(GetHandle(), *index);
+      paperplay::SyncShortcutIcons(*index);
+      result->Success();
+      return;
+    }
     if (call.method_name() == "gpuPolicy") {
       static const auto active = paperplay_gpu::Choice(paperplay_gpu::Read());
       const auto* requested = call.arguments() ? std::get_if<std::string>(call.arguments()) : nullptr;

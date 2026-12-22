@@ -16,6 +16,8 @@ import 'package:window_manager/window_manager.dart';
 import 'package:paperplay/app_state.dart';
 import 'package:paperplay/main.dart';
 import 'package:paperplay/models/media_entry.dart';
+import 'package:paperplay/models/icon_palette.dart';
+import 'package:paperplay/ui/brand_icon.dart';
 import 'package:paperplay/models/queue_order.dart';
 import 'package:paperplay/services/desktop_service.dart';
 import 'package:paperplay/services/library_store.dart';
@@ -316,6 +318,20 @@ void main() {
               tester
                   .getSize(find.byKey(const ValueKey('settings-window')))
                   .height,
+            );
+            // A palette change must reach the desktop even while playback is paused.
+            final palette = find.byKey(const ValueKey('icon-palette'));
+            await tester.ensureVisible(palette);
+            await tester.pumpAndSettle();
+            await tester.tap(palette);
+            await tester.pumpAndSettle();
+            await tester.tap(find.widgetWithText(MenuItemButton, '冰川'));
+            await tester.pumpAndSettle();
+            await desktop.syncPlaybackIndicator();
+            expect(desktop.displayedPalette, IconPalette.glacier);
+            expect(
+              tester.widget<BrandIcon>(find.byType(BrandIcon)).palette,
+              IconPalette.glacier,
             );
             final audioSwitch = find.byKey(
               const ValueKey('settings-audio-only'),

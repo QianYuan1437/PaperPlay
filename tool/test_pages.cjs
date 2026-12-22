@@ -66,6 +66,12 @@ const server=http.createServer((req,res)=>{
     await page.locator('.media-card').waitFor();
     assert.equal(await page.locator('.media-card').count(),1);await page.locator('.art-play').click();await page.waitForFunction(()=>document.querySelector('video').currentTime>.1);
     await go('appearance');await page.locator('#view [data-accent=blue]').click();
+    const palette=page.locator('[data-setting=iconPalette]');
+    assert.equal(await palette.inputValue(),'wave');
+    await palette.selectOption('mint');
+    assert.match(await page.locator('.brand img').getAttribute('src'),/^icon-mint(-playing)?[.]png/);
+    assert.match(await page.locator('link[rel=icon]').getAttribute('href'),/^icon-mint[.]png/);
+    await page.locator('.brand img').evaluate(img=>img.decode());
     await page.locator('[data-setting=blur]').check();assert.equal(await page.locator('#blur-toggle').getAttribute('aria-pressed'),'true');
     await page.locator('[data-setting=reduce]').check();await page.locator('[data-setting=glass]').uncheck();
     await page.locator('#theme-toggle').click();assert(await page.locator('body').evaluate(body=>body.classList.contains('dark')));
@@ -77,7 +83,9 @@ const server=http.createServer((req,res)=>{
     await page.locator('[data-setting=stats]').check();await page.waitForFunction(()=>document.querySelector('#fps') && document.querySelector('#fps').textContent!=='—');
     await page.screenshot({path:path.join(artifacts,'desktop-performance.png'),fullPage:true});
     await page.reload();assert.equal(await page.locator('body').getAttribute('data-accent'),'blue');assert.equal(await page.locator('#blur-toggle').getAttribute('aria-pressed'),'true');
+    assert.match(await page.locator('.brand img').getAttribute('src'),/^icon-mint[.]png/);
     await page.locator('#reset-demo').click();await go('overview');
+    assert.match(await page.locator('.brand img').getAttribute('src'),/^icon[.]png/);
     await page.locator('#play').click();await page.waitForFunction(()=>document.querySelector('video').currentTime>.2);
     // Moving between views must retain the actual media element and playback.
     for(const name of ['library','player','appearance','overview']){await go(name);assert.equal(await page.locator('video').count(),1);assert(await page.locator('video').evaluate(video=>!video.paused));}

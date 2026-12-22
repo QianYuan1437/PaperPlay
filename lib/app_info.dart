@@ -1,1 +1,1 @@
-const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.1.5');
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.1.6');

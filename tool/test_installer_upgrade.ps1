@@ -10,6 +10,7 @@ $installRoot = Join-Path $testRoot '安装目录'
 $baselineRoot = Join-Path $testRoot 'baseline'
 New-Item -ItemType Directory -Path $baselineRoot -Force | Out-Null
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'PaperPlay/PaperPlay.lnk'
+$desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'PaperPlay.lnk'
 $expectedId = 'QianYuan1437.PaperPlay'
 $exe = Join-Path $installRoot 'paperplay.exe'
 . (Join-Path $PSScriptRoot 'read_windows_shortcut.ps1')
@@ -47,13 +48,15 @@ try {
   if ($oldLink.Target -ne $exe) { throw "Baseline directory mismatch: expected '$exe', got '$($oldLink.Target)'" }
   Write-Output "Baseline shortcut AppUserModelID: '$($oldLink.AppId)'"
   # No /DIR: this verifies that an update reuses the original custom directory.
-  Run-Setup $installer
+  Run-Setup $installer @("/TASKS=desktopicon")
   Assert-Link $shortcut
+  Assert-Link $desktop
   $retainedLink = Join-Path $testRoot 'Retained PaperPlay.lnk'
   Copy-Item -LiteralPath $shortcut -Destination $retainedLink
   Run-Setup $installer
   Assert-Link $shortcut
   Assert-Link $retainedLink
+  Assert-Link $desktop
   $registeredPath = (Get-Item 'HKCU:/Software/Microsoft/Windows/CurrentVersion/App Paths/paperplay.exe').GetValue('')
   if ($registeredPath -ne $exe) { throw 'Shell application path does not match the installed executable' }
   Add-Type -AssemblyName System.Drawing

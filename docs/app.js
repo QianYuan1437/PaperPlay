@@ -24,13 +24,19 @@ const demos = [
   {id:'moon',title:'月下浮光',tag:'A LITTLE STILLNESS',src:'media/moon.mp4',art:'media/moon.svg'}
 ];
 const catalog = [...demos];
-const defaults = {theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',accent:'gold',blur:false,audio:false,glass:true,reduce:false,stats:true,blurSize:12};
+const iconPalettes = {wave:'原色',indigo:'靛蓝',mint:'青碧',violet:'紫罗兰',cherry:'樱桃',glacier:'冰川'};
+function brandIcon(playing=false) {
+  const suffix=settings.iconPalette==='wave'?'':'-'+settings.iconPalette;
+  return 'icon'+suffix+(playing?'-playing':'')+'.png?v=wave';
+}
+const defaults = {iconPalette:'wave',theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',accent:'gold',blur:false,audio:false,glass:true,reduce:false,stats:true,blurSize:12};
 let settings = {...defaults}, saved = [], favorites = [], queue = demos.map(item=>item.id);
 try {
   const stored = JSON.parse(localStorage.getItem('paperplay-demo') || '{}');
   for (const key of ['blur','audio','glass','reduce','stats']) if (typeof stored[key] === 'boolean') settings[key] = stored[key];
   if (['dark','light'].includes(stored.theme)) settings.theme = stored.theme;
   if (['gold','sage','blue','rose'].includes(stored.accent)) settings.accent = stored.accent;
+  if (typeof stored.iconPalette==='string' && Object.hasOwn(iconPalettes,stored.iconPalette)) settings.iconPalette=stored.iconPalette;
   if (Number.isFinite(stored.blurSize)) settings.blurSize = Math.max(4,Math.min(24,stored.blurSize));
   favorites = Array.isArray(stored.favorites)?stored.favorites.filter(id=>demos.some(item=>item.id===id)):[];
   saved = Array.isArray(stored.saved)?stored.saved.slice(0,8).filter(item=>Array.isArray(item)).map(items=>items.filter(id=>demos.some(item=>item.id===id))):[];
@@ -89,7 +95,7 @@ function render() {
     view.innerHTML=`<div class="metrics"><article class="panel metric"><h3>动画帧率</h3><strong><b id="fps">—</b><span>FPS</span></strong><canvas id="fps-chart" aria-label="浏览器帧率曲线"></canvas></article><article class="panel metric"><h3>帧间隔</h3><strong><b id="frame-ms">—</b><span>ms</span></strong><canvas id="frame-chart" aria-label="浏览器帧间隔曲线"></canvas></article></div><article class="panel"><div class="panel-head"><h2>${icon('pulse')}浏览器性能</h2></div><div class="settings-body"><label class="setting-row">统计曲线<input class="switch" type="checkbox" data-setting="stats"></label><label class="setting-row">减少界面动效<input class="switch" type="checkbox" data-setting="reduce"></label><div class="setting-row"><span>浏览器堆内存</span><strong id="heap">—</strong></div><a class="button quiet" href="https://github.com/QianYuan1437/PaperPlay/releases/latest" target="_blank" rel="noopener">桌面版 CPU / GPU 统计${icon('arrow')}</a></div></article>`;
     drawMetrics();
   } else {
-    view.innerHTML=`<article class="panel"><div class="panel-head"><h2>${icon('sliders')}外观与动效</h2></div><div class="settings-body"><div class="setting-row"><span>主题色</span><div class="color-dots">${['gold','sage','blue','rose'].map((accent,i)=>`<button data-accent="${accent}" aria-label="${['暖金','苔绿','雾蓝','柔粉'][i]}主题"></button>`).join('')}</div></div><div class="setting-row"><span>明暗主题</span><button class="pill" data-action="theme">${settings.theme==='dark'?'深色':'浅色'}${icon('moon')}</button></div><label class="setting-row">透明材质<input class="switch" type="checkbox" data-setting="glass"></label><label class="setting-row">模糊预览<input class="switch" type="checkbox" data-setting="blur"></label><label class="setting-row">模糊强度<input type="range" min="4" max="24" data-setting="blurSize"></label><label class="setting-row">减少界面动效<input class="switch" type="checkbox" data-setting="reduce"></label><label class="setting-row">性能统计<input class="switch" type="checkbox" data-setting="stats"></label></div></article><div class="saved-list">${routeButton('player','预览播放效果')}${routeButton('performance','查看性能')}</div>`;
+    view.innerHTML=`<article class="panel"><div class="panel-head"><h2>${icon('sliders')}外观与动效</h2></div><div class="settings-body"><div class="setting-row"><span>主题色</span><div class="color-dots">${['gold','sage','blue','rose'].map((accent,i)=>`<button data-accent="${accent}" aria-label="${['暖金','苔绿','雾蓝','柔粉'][i]}主题"></button>`).join('')}</div></div><label class="setting-row">图标配色<select class="pill" data-setting="iconPalette">${Object.entries(iconPalettes).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></label><div class="setting-row"><span>明暗主题</span><button class="pill" data-action="theme">${settings.theme==='dark'?'深色':'浅色'}${icon('moon')}</button></div><label class="setting-row">透明材质<input class="switch" type="checkbox" data-setting="glass"></label><label class="setting-row">模糊预览<input class="switch" type="checkbox" data-setting="blur"></label><label class="setting-row">模糊强度<input type="range" min="4" max="24" data-setting="blurSize"></label><label class="setting-row">减少界面动效<input class="switch" type="checkbox" data-setting="reduce"></label><label class="setting-row">性能统计<input class="switch" type="checkbox" data-setting="stats"></label></div></article><div class="saved-list">${routeButton('player','预览播放效果')}${routeButton('performance','查看性能')}</div>`;
   }
   const target=$('#stage'); if(target)target.prepend(media);
   if(wasPlaying&&media.paused) safePlay();
@@ -120,13 +126,15 @@ function advance(direction=1,automatic=false) {
 function stopEmpty() {playRequest++;media.pause();media.removeAttribute('src');media.load();currentId=null;}
 function updateTransport() {
   const item=current(), playing=!media.paused&&!media.ended;
-  $('#now-title').textContent=item?.title||'未选择媒体';$('#now-art').src=item?.art||'icon.png';$('#now-kind').textContent=item?.local?'本地文件':'原创演示片段';
+  $('#now-title').textContent=item?.title||'未选择媒体';$('#now-art').src=item?.art||brandIcon();$('#now-kind').textContent=item?.local?'本地文件':'原创演示片段';
   $('#play').innerHTML=icon(playing?'pause':'play');$('#play').setAttribute('aria-label',playing?'暂停':'播放');
   $('#queue-count').textContent=queue.length;
   $('#mode').innerHTML=`${icon('repeat')}<span>${modes[mode]}</span>`;$('#mode').setAttribute('aria-label',`播放模式：${modes[mode]}`);
   $('#mute').setAttribute('aria-label',media.muted?'取消静音':'静音');$('#mute').style.opacity=media.muted?'.45':'1';
   const stageNode=$('#stage');if(stageNode){stageNode.classList.toggle('playing',playing);$('.stage-play',stageNode).setAttribute('aria-label',playing?'暂停':'播放');$('.play-orbit',stageNode).innerHTML=icon(playing?'pause':'play');}
-  $('.brand img').src=playing?'icon-playing.png':'icon.png';
+  $('.brand img').src=brandIcon(playing);
+  const favicon=$('link[rel="icon"]');
+  if (favicon.getAttribute('href')!==brandIcon()) favicon.href=brandIcon();
 }
 function seekUpdate() {$('#elapsed').value=time(media.currentTime);$('#duration').value=time(media.duration);$('#seek').value=Number.isFinite(media.duration)&&media.duration?media.currentTime/media.duration*1000:0;}
 async function fullscreen() {const target=$('#stage');if(!target){location.hash='player';return;}try{if(document.fullscreenElement)await document.exitFullscreen();else if(target.requestFullscreen)await target.requestFullscreen();else toast('此浏览器不支持全屏');}catch(_){toast('当前浏览器未允许全屏');}}
@@ -145,7 +153,7 @@ const actions={
 };
 function move(id,delta){const i=queue.indexOf(id),next=i+delta;if(i<0||next<0||next>=queue.length)return;[queue[i],queue[next]]=[queue[next],queue[i]];render();}
 document.addEventListener('click',event=>{const accent=event.target.closest('button[data-accent]');if(accent){settings.accent=accent.dataset.accent;applySettings();return;}const button=event.target.closest('[data-action]');if(button&&!button.disabled)actions[button.dataset.action]?.(button);});
-document.addEventListener('input',event=>{if(event.target.id==='search'){search=event.target.value;filterLibrary();}if(event.target.dataset.setting){const input=event.target;settings[input.dataset.setting]=input.type==='checkbox'?input.checked:Number(input.value);if(input.dataset.setting==='stats'&&!input.checked){history.length=0;drawMetrics();}applySettings();}});
+document.addEventListener('input',event=>{if(event.target.id==='search'){search=event.target.value;filterLibrary();}if(event.target.dataset.setting){const input=event.target;settings[input.dataset.setting]=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;if(input.dataset.setting==='iconPalette')updateTransport();if(input.dataset.setting==='stats'&&!input.checked){history.length=0;drawMetrics();}applySettings();}});
 function navigate(){const next=location.hash.slice(1);route=Object.hasOwn(routes,next)?next:'overview';search='';render();}
 window.addEventListener('hashchange',navigate);
 $('#play').onclick=toggle;$('#next').onclick=()=>advance();$('#previous').onclick=()=>advance(-1);$('#now-playing').onclick=()=>{location.hash='player';};
