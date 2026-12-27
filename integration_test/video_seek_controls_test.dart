@@ -64,9 +64,12 @@ void main() {
     final before = playback.player.state.position;
     await mouse.moveTo(Offset(rect.left + rect.width * 0.2, rect.center.dy));
     await mouse.down(Offset(rect.left + rect.width * 0.2, rect.center.dy));
+    // Finish around 58%. The next drag plays for >3.4 s, so leave enough
+    // headroom on the 12 s fixture for frame scheduling and pointer events.
+    // Crossing EOF would replace the track and invalidate the seek gesture.
     for (var move = 0; move < 12; move++) {
       await mouse.moveTo(
-        Offset(rect.left + rect.width * (0.25 + move * 0.04), rect.center.dy),
+        Offset(rect.left + rect.width * (0.25 + move * 0.03), rect.center.dy),
       );
       await tester.pump();
     }
@@ -109,6 +112,11 @@ void main() {
       isFalse,
       reason: 'Seeking a paused video must keep it paused',
     );
+    final completed = <bool>[];
+    final completion = playback.player.stream.completed
+        .where((done) => done)
+        .listen(completed.add);
+    addTearDown(completion.cancel);
     // Seek backwards while playing, including a vertical deviation of the
     // mouse; a parent volume pan gesture must not steal the timeline drag.
     await playback.toggle();
@@ -136,6 +144,11 @@ void main() {
     expect(
       playback.player.state.position,
       lessThan(const Duration(seconds: 5)),
+    );
+    expect(
+      completed,
+      isEmpty,
+      reason: 'The drag must not trigger an EOF restart',
     );
     expect(playback.playing, isTrue);
     await playback.toggle();
