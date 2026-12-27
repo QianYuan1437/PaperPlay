@@ -41,8 +41,10 @@ class AppState extends ChangeNotifier {
   List<String> manualRoots = [];
   List<String> localRoots = [];
   final Set<String> localFiles = {};
+  static const currentMetadataVersion = 2;
   int localMetadataVersion = 0;
   String subscriptionSort = 'recent';
+  String localSort = 'recent';
   List<String> detectedRoots = [];
   final Set<String> favorites = {};
   final List<SavedPlaylist> playlists = [];
@@ -91,6 +93,9 @@ class AppState extends ChangeNotifier {
       subscriptionSort =
           librarySortOptions.containsKey(data['subscriptionSort'])
           ? data['subscriptionSort'] as String
+          : 'recent';
+      localSort = librarySortOptions.containsKey(data['localSort'])
+          ? data['localSort'] as String
           : 'recent';
       playback.progress.restore(data);
       favorites.addAll((data['favorites'] as List? ?? []).cast<String>());
@@ -147,6 +152,35 @@ class AppState extends ChangeNotifier {
           ? videoCache as int
           : 256;
       restoredVolume = (data['volume'] as num? ?? 70).toDouble().clamp(0, 100);
+      // Older versions could persist a queue after removing its subscription.
+      // Check these orphans even if automatic Steam scanning is disabled.
+      final missing = <String>{};
+      final cached = {for (final e in subscriptions) e.id: e};
+      for (final item in playback.queue) {
+        if (item.source != MediaSource.wallpaper ||
+            cached.containsKey(item.id) ||
+            missing.contains(item.id)) {
+          continue;
+        }
+        final root = p.split(item.id);
+        final workshop = root.lastIndexOf('431960');
+        if (workshop >= 0 &&
+            await Directory(p.joinAll(root.take(workshop + 1))).exists() &&
+            !await File(item.path).exists()) {
+          missing.add(item.id);
+        }
+      }
+      await _syncMedia(MediaSource.wallpaper, cached, missing);
+      await _syncMedia(MediaSource.local, {for (final e in local) e.id: e});
+      if (missing.isNotEmpty) {
+        // Native volume is initialized only after the first frame. Migrate
+        // just the queue so the player's initial volume cannot overwrite it.
+        await store.save({
+          ...data,
+          'queue': playback.queue.map((e) => e.toJson()).toList(),
+          'queueIndex': playback.index,
+        });
+      }
     } catch (e) {
       message = '部分设置无法恢复：$e';
     }
@@ -167,6 +201,7 @@ class AppState extends ChangeNotifier {
     'localFiles': localFiles.toList(),
     'localMetadataVersion': localMetadataVersion,
     'subscriptionSort': subscriptionSort,
+    'localSort': localSort,
     'rememberProgress': playback.progress.enabled,
     'playbackPositions': Map<String, int>.of(playback.progress.positions),
     'favorites': favorites.toList(),
@@ -263,6 +298,23 @@ class AppState extends ChangeNotifier {
     changed();
   }
 
+  Future<void> _syncMedia(
+    MediaSource source,
+    Map<String, MediaEntry> entries, [
+    Set<String> missing = const {},
+  ]) async {
+    if (playback.queue.any((e) => e.source == source)) {
+      await playback.syncLibrary(source, entries, missing);
+    }
+    // Keep user-created playlists intact and refresh their embedded metadata.
+    for (final list in playlists) {
+      list.items = [
+        for (final item in list.items)
+          if (item.source == source) entries[item.id] ?? item else item,
+      ];
+    }
+  }
+
   Future<void> scan() async {
     if (busy) return;
     busy = true;
@@ -275,17 +327,29 @@ class AppState extends ChangeNotifier {
       }
       final result = await scanner.scan(detectedRoots);
       warnings = result.warnings;
-      // Retain cached items from temporarily disconnected libraries or failed reads.
-      final byId = {
-        for (final e in subscriptions)
-          if (!detectedRoots.any((root) => p.isWithin(root, e.path)) ||
-              await File(e.path).exists())
+      // Only a successful enumeration can confirm an unsubscribe. Include
+      // queue-only entries left behind by earlier versions of PaperPlay.
+      final roots = result.roots.map(pathKey).toList();
+      final found = {for (final e in result.items) e.id: e};
+      final missing = <String>{};
+      final candidates = {
+        for (final e in [...subscriptions, ...playback.queue])
+          if (e.source == MediaSource.wallpaper && !found.containsKey(e.id))
             e.id: e,
       };
-      for (final e in result.items) {
-        byId[e.id] = e;
+      for (final e in candidates.values) {
+        if (roots.any((root) => p.isWithin(root, e.id)) &&
+            !await File(e.path).exists()) {
+          missing.add(e.id);
+        }
       }
+      final byId = {
+        for (final e in subscriptions)
+          if (!missing.contains(e.id)) e.id: e,
+        ...found,
+      };
       subscriptions = byId.values.toList();
+      await _syncMedia(MediaSource.wallpaper, byId, missing);
       lastScan = DateTime.now();
       message =
           '发现 ${result.items.length} 个视频 · 跳过 ${result.skipped} 个非视频项目'
@@ -322,6 +386,7 @@ class AppState extends ChangeNotifier {
         byId[item.id] = item;
       }
       local = byId.values.toList();
+      await _syncMedia(MediaSource.local, byId);
       warnings = result.warnings;
       message =
           '已导入 ${result.items.length} 个媒体文件${warnings.isEmpty ? '' : '，${warnings.length} 项异常'}';
@@ -364,7 +429,7 @@ class AppState extends ChangeNotifier {
     if (busy) return;
     final paths = {...localRoots, ...local.map((entry) => entry.path)}.toList();
     if (paths.isNotEmpty) await import(paths, trackSources: false);
-    localMetadataVersion = 1;
+    localMetadataVersion = currentMetadataVersion;
     persist();
   }
 

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,17 +46,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PlaybackTimeline), findsNothing);
     final videoState = tester.state<VideoState>(find.byType(Video));
-    await videoState.enterFullscreen();
+    expect(tester.widget<Video>(find.byType(Video)).fit, BoxFit.cover);
+    await tester.tap(find.text('适配'));
     await tester.pumpAndSettle();
+    expect(tester.widget<Video>(find.byType(Video)).fit, BoxFit.contain);
+    await tester.tap(find.text('全屏'));
+    await tester.pumpAndSettle();
+    expect(videoState.isFullscreen(), isFalse);
+    expect(tester.widget<Video>(find.byType(Video)).fit, BoxFit.fill);
     await mouse.moveTo(tester.getCenter(find.byType(Video)));
     await tester.pumpAndSettle();
-    final stockBar = find.byType(MaterialDesktopSeekBar);
-    final slider = stockBar.evaluate().isNotEmpty
-        ? stockBar
-        : find.descendant(
-            of: find.byType(PlaybackTimeline),
-            matching: find.byType(Slider),
-          );
+    final slider = find.descendant(
+      of: find.byType(PlaybackTimeline),
+      matching: find.byType(Slider),
+    );
     final rect = tester.getRect(slider);
     final before = playback.player.state.position;
     await mouse.moveTo(Offset(rect.left + rect.width * 0.2, rect.center.dy));
@@ -169,7 +173,10 @@ void main() {
       playback.player.state.position,
       greaterThan(const Duration(seconds: 7)),
     );
-    await videoState.exitFullscreen();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Video>(find.byType(Video)).fit, BoxFit.contain);
+    expect(find.byType(PlaybackTimeline), findsNothing);
     await tester.pumpAndSettle();
     await mouse.removePointer();
   });

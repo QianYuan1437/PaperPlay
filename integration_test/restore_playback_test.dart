@@ -10,6 +10,16 @@ import 'package:paperplay/models/media_entry.dart';
 import 'package:paperplay/services/library_store.dart';
 import 'package:paperplay/services/playback_controller.dart';
 import 'package:paperplay/ui/player_view.dart';
+import 'package:paperplay/ui/widgets.dart';
+import 'package:paperplay/services/steam_scanner.dart';
+
+class _Scanner extends SteamScanner {
+  _Scanner(this.root);
+  final String root;
+
+  @override
+  Future<List<String>> discoverRoots(List<String> manual) async => [root];
+}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -84,5 +94,109 @@ void main() {
     expect(playback.playing, isTrue);
     await playback.toggle();
     expect(playback.playing, isFalse);
+  });
+  testWidgets('refresh removes stale wallpaper errors and restores local art', (
+    tester,
+  ) async {
+    MediaKit.ensureInitialized();
+    final temp = await Directory.systemTemp.createTemp('paperplay-library-');
+    final root = await Directory('${temp.path}/431960').create();
+    final store = LibraryStore(File('${temp.path}/library.json'));
+    final playback = PlaybackController();
+    final app = AppState(store, playback, scanner: _Scanner(root.path));
+    final missing = MediaEntry(
+      path: '${root.path}/100/deleted.mp4',
+      title: 'Removed',
+      source: MediaSource.wallpaper,
+      workshopId: '100',
+    );
+    final track = MediaEntry(
+      path: File('test/fixtures/cover.m4a').absolute.path,
+      title: 'Local',
+      source: MediaSource.local,
+    );
+    final offline = MediaEntry(
+      path: '${temp.path}/offline/431960/200/file.mp4',
+      title: 'Offline',
+      source: MediaSource.wallpaper,
+    );
+    await store.save({
+      'performanceEnabled': false,
+      'autoScan': false,
+      'volume': 35,
+      'queue': [missing, track, track, offline].map((e) => e.toJson()).toList(),
+      'queueIndex': 2,
+    });
+    await app.initialize();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await playback.shutdown();
+      await store.flush();
+      app.dispose();
+      await temp.delete(recursive: true);
+    });
+    expect(playback.queue.map((e) => e.title), ['Local', 'Local', 'Offline']);
+    expect(playback.index, 1);
+    final migrated = await store.load();
+    expect(migrated['volume'], 35);
+    expect(migrated['queue'], hasLength(3));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              Expanded(child: PlayerView(playback: playback, fill: true)),
+              PlaybackBar(app: app, openPlayer: () {}),
+            ],
+          ),
+        ),
+      ),
+    );
+    await (playback.player.platform as NativePlayer).setProperty('ao', 'null');
+    await playback.play([missing, track, missing]);
+    await tester.pumpAndSettle();
+    expect(playback.error, contains('文件已移动'));
+    await app.scan();
+    await tester.pumpAndSettle();
+    expect(playback.error, isNull);
+    expect(playback.queue.single.id, track.id);
+    expect(playback.playing, isFalse);
+    expect(playback.index, 0);
+    await app.import([track.path]);
+    await tester.pumpAndSettle();
+    final cover = app.local.single.preview;
+    expect(cover, isNotNull);
+    expect(playback.current!.preview, cover);
+    final art = find.descendant(
+      of: find.byType(PlayerView),
+      matching: find.byType(MediaArt),
+    );
+    final thumb = find.descendant(
+      of: find.byType(PlaybackBar),
+      matching: find.byType(MediaArt),
+    );
+    for (final finder in [art, thumb]) {
+      expect(tester.widget<MediaArt>(finder).entry!.preview, cover);
+      expect(tester.widget<MediaArt>(finder).fit, BoxFit.cover);
+    }
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.text('适配')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('适配'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<MediaArt>(art).fit, BoxFit.contain);
+    expect(tester.widget<MediaArt>(thumb).fit, BoxFit.cover);
+    await mouse.removePointer();
+    await store.flush();
+    final data = await store.load();
+    expect((data['queue'] as List).single['preview'], cover);
+    expect(data['queueIndex'], 0);
+    await playback.play([missing]);
+    await app.scan();
+    expect(playback.queue, isEmpty);
+    expect(playback.error, isNull);
+    await store.flush();
+    expect((await store.load())['queue'], isEmpty);
   });
 }

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:path/path.dart' as p;
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paperplay/services/steam_scanner.dart';
@@ -6,6 +7,23 @@ import 'package:paperplay/models/media_entry.dart';
 import 'package:paperplay/services/playback_progress.dart';
 
 void main() {
+  test('refresh discovers adjacent art after a cache miss', () async {
+    final dir = await Directory.systemTemp.createTemp('paperplay-art-');
+    addTearDown(() => dir.delete(recursive: true));
+    final track = await File(p.join(dir.path, 'track.mp3')).writeAsBytes([0]);
+    Future<String?> art() async => (await SteamScanner.importLocal([
+      track.path,
+    ], coverDirectory: p.join(dir.path, 'covers'))).items.single.preview;
+    expect(await art(), isNull);
+    final album = await File(
+      'assets/logo.png',
+    ).copy(p.join(dir.path, 'cover.png'));
+    expect(await art(), album.path);
+    final single = await album.copy(p.join(dir.path, 'track.png'));
+    expect(await art(), single.path);
+    await single.delete();
+    expect(await art(), album.path);
+  });
   test(
     'MP4 and M4A covers survive import/cache/reload; video stays video',
     () async {

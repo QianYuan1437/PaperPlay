@@ -91,7 +91,7 @@ Future<void> launchPaperPlay() async {
   );
   unawaited(() async {
     if (app.autoScan) await app.scan();
-    if (app.localMetadataVersion < 1 ||
+    if (app.localMetadataVersion < AppState.currentMetadataVersion ||
         (app.autoScan && app.localRoots.isNotEmpty)) {
       await app.refreshLocalMedia();
     }

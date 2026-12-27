@@ -181,6 +181,20 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
+          Row(
+            children: [
+              const Expanded(child: Text('本地媒体默认排序')),
+              RoundedSelect(
+                key: const ValueKey('local-default-sort'),
+                value: app.localSort,
+                options: librarySortOptions,
+                onSelected: (value) {
+                  app.localSort = value;
+                  app.changed();
+                },
+              ),
+            ],
+          ),
           if (app.detectedRoots.isEmpty && app.manualRoots.isEmpty)
             const Text('尚未检测到目录，可添加 Steam 根目录或 431960 文件夹。'),
           ExpansionTile(

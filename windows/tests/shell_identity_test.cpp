@@ -66,12 +66,16 @@ int main() {
     Check(SUCCEEDED(link->SetPath(executable.c_str())), "Set shortcut target");
     Check(SUCCEEDED(link->SetIconLocation(executable.c_str(), 0)), "Set original icon");
     Check(SUCCEEDED(file->Save(shortcut.c_str(), TRUE)), "Save temporary shortcut");
+    const auto assets = std::filesystem::path(executable).parent_path() /
+                        L"data/flutter_assets/assets";
+    Check(paperplay::UpdateShortcutIcon(shortcut, 0) == S_OK, "Migrate legacy index zero");
+    Check(paperplay::UpdateShortcutIcon(shortcut, 0) == S_FALSE, "Migration is idempotent");
     Check(paperplay::UpdateShortcutIcon(shortcut, 2) == S_OK, "Update shortcut palette");
     Check(SUCCEEDED(file->Load(shortcut.c_str(), STGM_READ)), "Read updated shortcut");
     wchar_t location[MAX_PATH];
     int index = 0;
     Check(SUCCEEDED(link->GetIconLocation(location, MAX_PATH, &index)) &&
-          location == executable && index == 2, "Wrong saved palette");
+          std::filesystem::equivalent(location, assets / L"tray_mint.ico") && index == 0, "Wrong saved palette");
     Check(paperplay::UpdateShortcutIcon(shortcut, 2) == S_FALSE, "Avoid redundant writes");
     Check(paperplay::UpdateShortcutIcon(shortcut, 0) == S_OK, "Restore default icon");
     Check(SUCCEEDED(link->SetIconLocation(L"custom.ico", 0)), "Set custom artwork");

@@ -74,11 +74,31 @@ HRESULT UpdateShortcutIcon(const std::wstring& path, int palette) {
       link->GetPath(target.data(), static_cast<int>(target.size()), nullptr,
                     SLGP_RAWPATH) != S_OK ||
       _wcsicmp(target.data(), exe.c_str()) != 0 ||
-      FAILED(link->GetIconLocation(icon.data(), static_cast<int>(icon.size()), &previous)) ||
-      (*icon.data() && _wcsicmp(icon.data(), exe.c_str()) != 0) ||
-      previous < 0 || previous >= kPaletteCount || previous == palette)
+      FAILED(link->GetIconLocation(icon.data(), static_cast<int>(icon.size()), &previous)))
     return S_FALSE;
-  result = link->SetIconLocation(exe.c_str(), palette);
+
+  // Explorer may retain the old artwork for the same (exe, index) after
+  // upgrades. Give each static palette its own bundled icon cache key.
+  constexpr const wchar_t* icons[kPaletteCount] = {
+      L"tray.ico", L"tray_indigo.ico", L"tray_mint.ico",
+      L"tray_violet.ico", L"tray_cherry.ico", L"tray_glacier.ico"};
+  const auto assets = exe.substr(0, exe.find_last_of(L'\\') + 1) +
+                      L"data\\flutter_assets\\assets\\";
+  const auto desired = assets + icons[palette];
+  const bool legacy = (!*icon.data() || _wcsicmp(icon.data(), exe.c_str()) == 0) &&
+                      previous >= 0 && previous < kPaletteCount;
+  if (!legacy) {
+    if (previous != 0 || _wcsicmp(icon.data(), desired.c_str()) == 0)
+      return S_FALSE;
+    bool managed = false;
+    for (const auto name : icons) {
+      if (_wcsicmp(icon.data(), (assets + name).c_str()) == 0) managed = true;
+    }
+    if (!managed) return S_FALSE;
+  }
+  if (::GetFileAttributesW(desired.c_str()) == INVALID_FILE_ATTRIBUTES)
+    return S_FALSE;
+  result = link->SetIconLocation(desired.c_str(), 0);
   if (FAILED(result)) return result;
   result = file->Save(path.c_str(), TRUE);
   if (SUCCEEDED(result))

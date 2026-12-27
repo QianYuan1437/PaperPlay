@@ -75,15 +75,14 @@ class _AppShellState extends State<AppShell> {
             Expanded(
               child: DragToMoveArea(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                   child: ListenableBuilder(
                     listenable: app.playback,
                     builder: (context, _) => Container(
                       key: index == 3 ? const ValueKey('player-toolbar') : null,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
+                      height: 30,
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                       decoration: index != 3
                           ? null
                           : BoxDecoration(
@@ -294,16 +293,7 @@ class _AppShellState extends State<AppShell> {
                 ],
               ),
             ),
-            PlaybackBar(
-              app: app,
-              openPlayer: () => go(3),
-              onFullscreen: () {
-                go(3);
-                WidgetsBinding.instance.addPostFrameCallback(
-                  (_) => app.playback.onToggleFullscreen?.call(),
-                );
-              },
-            ),
+            PlaybackBar(app: app, openPlayer: () => go(3)),
           ],
         ),
       );

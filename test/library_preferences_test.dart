@@ -286,7 +286,44 @@ void main() {
       await mount();
       await tester.pumpAndSettle();
       expect(sortButton, findsNothing);
-      expect(find.byType(ToggleButtons), findsOneWidget);
+      expect(find.byType(ToggleButtons), findsNothing);
+      final localSort = find.byKey(const ValueKey('local-sort'));
+      for (final control in [
+        localSort,
+        find.byTooltip('刷新本地媒体'),
+        find.byTooltip('我的收藏'),
+        find.byTooltip('全选'),
+        find.byKey(const ValueKey('import-menu')),
+      ]) {
+        expect(tester.getRect(control).height, toolbar.height);
+        expect(tester.getRect(control).center.dy, toolbar.center.dy);
+      }
+      for (final (mode, first) in [
+        ('recent', 39),
+        ('title', 0),
+        ('size', 18),
+      ]) {
+        expect(app.localSort, mode);
+        expect(
+          tester
+              .widgetList<MediaArt>(find.byType(MediaArt))
+              .first
+              .entry!
+              .modified,
+          first,
+        );
+        await tester.tap(localSort);
+        await tester.pumpAndSettle();
+        expect(store.data['localSort'], app.localSort);
+        expect(app.subscriptionSort, 'title');
+      }
+      await tester.enterText(find.byType(TextField), '音频 38');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('播放全部'));
+      await tester.pump();
+      expect(playback.played!.single.modified, 38);
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pumpAndSettle();
       expect(find.text('只听声音'), findsNothing);
       expect(find.text('导入文件夹'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('import-menu')));

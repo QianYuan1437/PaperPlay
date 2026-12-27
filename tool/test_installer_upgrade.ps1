@@ -33,7 +33,8 @@ function Assert-Link([string]$Path) {
   $link = Read-Link $Path
   if ($link.Target -ne $exe -or -not (Test-Path -LiteralPath $link.Target)) { throw "Broken target: $($link.Target)" }
   if ($link.WorkingDir -ne $installRoot) { throw 'Shortcut working directory changed' }
-  if ($link.Icon -ne "$exe,0") { throw "Wrong icon: $($link.Icon)" }
+  $artwork = Join-Path $installRoot 'data\flutter_assets\assets\tray.ico'
+  if (-not (Test-Path -LiteralPath $artwork) -or $link.Icon -ne "$artwork,0") { throw "Wrong icon: $($link.Icon)" }
   if ($link.AppId -ne $expectedId) { throw "AppUserModelID mismatch: $($link.AppId)" }
 }
 
@@ -41,7 +42,8 @@ try {
   gh release download v1.0.2 -R QianYuan1437/PaperPlay --pattern '*windows-x64-setup.exe' --dir $baselineRoot
   if ($LASTEXITCODE -ne 0) { throw 'Could not download baseline installer' }
   $oldInstaller = (Get-ChildItem -LiteralPath $baselineRoot -Filter '*.exe').FullName
-  Run-Setup $oldInstaller @("/DIR=`"$installRoot`"", '/GROUP=PaperPlay')
+  Run-Setup $oldInstaller @("/DIR=`"$installRoot`"", '/GROUP=PaperPlay', '/TASKS=desktopicon')
+  if ((Read-Link $desktop).Target -ne $exe) { throw 'Missing legacy desktop shortcut' }
   $oldLink = Read-Link $shortcut
   Write-Output "Expected executable: $exe"
   Write-Output ($oldLink | ConvertTo-Json -Compress)
@@ -71,6 +73,8 @@ try {
     if ($app.MainWindowHandle -ne 0 -and $app.Responding) { break }
   }
   if ($app.MainWindowHandle -eq 0 -or -not $app.Responding) { throw 'Installed application did not show a responsive window' }
+  Assert-Link $desktop
+  Assert-Link $shortcut
   Write-Output 'PASS: legacy upgrade, retained install/shortcut paths, stable AppUserModelID and icon, repeat installation, foreign working directory launch'
 } catch {
   Get-ChildItem -LiteralPath $testRoot -Filter 'setup-*.log' | ForEach-Object {

@@ -39,6 +39,13 @@ class _PlayerViewState extends State<PlayerView> {
   bool get compact => widget.compact;
   bool get fill => widget.fill;
   bool _holdingAudioCover = false;
+  BoxFit _fit = BoxFit.cover;
+  BoxFit _previous = BoxFit.cover;
+
+  void _selectFit(BoxFit fit) => setState(() {
+    if (fit != BoxFit.fill) _previous = fit;
+    _fit = fit;
+  });
 
   @override
   void didUpdateWidget(covariant PlayerView oldWidget) {
@@ -77,6 +84,7 @@ class _PlayerViewState extends State<PlayerView> {
                 !playback.opening &&
                 hasAudio &&
                 !hasVideo);
+        final restored = !playback.mediaLoaded && !playback.opening;
         final content = item == null
             ? Container(
                 color: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -101,75 +109,35 @@ class _PlayerViewState extends State<PlayerView> {
                       maintainState: true,
                       child: Video(
                         controller: playback.video,
+                        fit: _fit,
                         wakelock: false,
                         pauseUponEnteringBackgroundMode: false,
                         resumeUponEnteringForegroundMode: false,
-                        controls: (state) {
-                          playback.onToggleFullscreen = state.toggleFullscreen;
-                          return Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              if (!playback.videoReady)
-                                const Positioned.fill(
-                                  child: IgnorePointer(
-                                    child: ColoredBox(
-                                      key: ValueKey('video-transition-cover'),
-                                      color: Colors.black,
-                                    ),
-                                  ),
-                                ),
-                              if (blur)
-                                Positioned.fill(
-                                  child: IgnorePointer(
-                                    child: ClipRect(
-                                      child: BackdropFilter(
-                                        filter: ui.ImageFilter.blur(
-                                          sigmaX: 18,
-                                          sigmaY: 18,
-                                        ),
-                                        child: const ColoredBox(
-                                          color: Color(0x18000000),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              if (!playback.mediaLoaded && !playback.opening)
-                                Positioned.fill(
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      MediaArt(entry: item, radius: 0),
-                                      Center(
-                                        child: FilledButton.icon(
-                                          key: const ValueKey(
-                                            'load-restored-video',
-                                          ),
-                                          onPressed: playback.opening
-                                              ? null
-                                              : playback.toggle,
-                                          icon: Icon(
-                                            playback.opening
-                                                ? Icons.hourglass_top_rounded
-                                                : Icons.play_arrow_rounded,
-                                          ),
-                                          label: Text(
-                                            playback.opening ? '加载中…' : '播放',
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              else
-                                _VideoControls(
-                                  playback: playback,
-                                  state: state,
-                                ),
-                            ],
-                          );
-                        },
+                        controls: NoVideoControls,
                       ),
+                    ),
+                  if (!showAudio && !playback.videoReady)
+                    const IgnorePointer(
+                      child: ColoredBox(
+                        key: ValueKey('video-transition-cover'),
+                        color: Colors.black,
+                      ),
+                    ),
+                  if (!showAudio && blur && !restored)
+                    IgnorePointer(
+                      child: ClipRect(
+                        child: BackdropFilter(
+                          filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                          child: const ColoredBox(color: Color(0x18000000)),
+                        ),
+                      ),
+                    ),
+                  if (!showAudio && restored)
+                    MediaArt(
+                      entry: item,
+                      radius: 0,
+                      fit: _fit,
+                      decodeWidth: 1920,
                     ),
                   IgnorePointer(
                     ignoring: !showAudio,
@@ -179,57 +147,39 @@ class _PlayerViewState extends State<PlayerView> {
                         key: const ValueKey('audio-mode-cover'),
                         opacity: showAudio ? 1 : 0,
                         duration: Duration.zero,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                Theme.of(context).colorScheme.primaryContainer,
-                                Theme.of(
-                                  context,
-                                ).colorScheme.surfaceContainerLow,
-                              ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                          ),
-                          child: Center(
-                            child: SingleChildScrollView(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.headphones_rounded,
-                                    size: compact ? 44 : 76,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.primary,
-                                  ),
-                                  const SizedBox(height: 16),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 24,
-                                    ),
-                                    child: MediaTitle(
-                                      child: Text(
-                                        item.title,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 17,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                        // Keep the warm video completely hidden while a new
+                        // cover is decoding, including transparent album art.
+                        child: ColoredBox(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surface.withAlpha(255),
+                          child: showAudio
+                              ? MediaArt(
+                                  entry: item,
+                                  radius: 0,
+                                  fit: _fit,
+                                  decodeWidth: compact ? 640 : 1920,
+                                )
+                              : null,
                         ),
                       ),
                     ),
                   ),
+                  _VideoControls(
+                    playback: playback,
+                    fit: _fit,
+                    previous: _previous,
+                    onSelected: _selectFit,
+                  ),
+                  if (restored)
+                    Center(
+                      child: FilledButton.icon(
+                        key: const ValueKey('load-restored-video'),
+                        onPressed: playback.toggle,
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: const Text('播放'),
+                      ),
+                    ),
                 ],
               );
         return ClipRRect(
@@ -243,154 +193,182 @@ class _PlayerViewState extends State<PlayerView> {
   );
 }
 
-/// Reuse media_kit's volume/fullscreen buttons with drag-aware hover controls.
+// Both album art and video share the same in-frame controls. No native
+// fullscreen route is created, so the surrounding shell stays interactive.
 class _VideoControls extends StatelessWidget {
-  const _VideoControls({required this.playback, required this.state});
+  const _VideoControls({
+    required this.playback,
+    required this.fit,
+    required this.previous,
+    required this.onSelected,
+  });
   final PlaybackController playback;
-  final VideoState state;
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: playback,
-    builder: (context, _) => _buildControls(context),
-  );
+  final BoxFit fit;
+  final BoxFit previous;
+  final ValueChanged<BoxFit> onSelected;
 
-  Widget _buildControls(BuildContext context) {
-    final controls = MaterialDesktopVideoControlsThemeData(
-      displaySeekBar: false,
-      keyboardShortcuts: {
-        const SingleActivator(LogicalKeyboardKey.space): playback.toggle,
-        const SingleActivator(LogicalKeyboardKey.mediaPlayPause):
-            playback.toggle,
-        const SingleActivator(LogicalKeyboardKey.mediaTrackNext): playback.next,
-        const SingleActivator(LogicalKeyboardKey.mediaTrackPrevious):
-            playback.previous,
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => playback
-            .seek(playback.player.state.position - const Duration(seconds: 5)),
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () => playback
-            .seek(playback.player.state.position + const Duration(seconds: 5)),
-        const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-            playback.setVolume(playback.player.state.volume + 5),
-        const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-            playback.setVolume(playback.player.state.volume - 5),
-        const SingleActivator(LogicalKeyboardKey.keyF): () =>
-            state.toggleFullscreen(),
-        const SingleActivator(LogicalKeyboardKey.escape): () =>
-            state.exitFullscreen(),
-      },
-      bottomButtonBarMargin: const EdgeInsets.symmetric(horizontal: 10),
-      bottomButtonBar: [
-        IconButton(
-          tooltip: '上一首',
-          color: Colors.white,
-          onPressed: playback.previous,
-          icon: const Icon(Icons.skip_previous_rounded),
-        ),
-        IconButton(
-          tooltip: playback.playing ? '暂停' : '播放',
-          color: Colors.white,
-          onPressed: playback.toggle,
-          icon: Icon(
-            playback.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-          ),
-        ),
-        IconButton(
-          tooltip: '下一首',
-          color: Colors.white,
-          onPressed: playback.next,
-          icon: const Icon(Icons.skip_next_rounded),
-        ),
-        const Spacer(),
-        StreamBuilder<double>(
-          stream: playback.player.stream.volume,
-          initialData: playback.player.state.volume,
-          builder: (context, snapshot) => Theme(
-            data: Theme.of(context).copyWith(
-              iconTheme: const IconThemeData(color: Colors.white),
-              textTheme: Theme.of(context).textTheme.apply(
-                bodyColor: Colors.white,
-                displayColor: Colors.white,
-              ),
-            ),
-            child: VolumeControl(
-              value: snapshot.data ?? 70,
-              onChanged: playback.setVolume,
-            ),
-          ),
-        ),
-        const MaterialDesktopFullscreenButton(),
-      ],
-    );
-    return MaterialDesktopVideoControlsTheme(
-      normal: controls,
-      fullscreen: controls,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          VideoControlsSurface(
-            shortcuts: controls.keyboardShortcuts!,
-            onFullscreen: state.toggleFullscreen,
-            onVolumeScroll: (delta) => playback.setVolume(
-              (playback.player.state.volume + (delta > 0 ? -5 : 5)).clamp(
-                0,
-                100,
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (state.isFullscreen())
-                  Theme(
-                    data: Theme.of(context).copyWith(
-                      textTheme: Theme.of(
-                        context,
-                      ).textTheme.apply(bodyColor: Colors.white),
-                    ),
-                    child: PlaybackTimeline(
-                      key: ValueKey(
-                        'video-timeline-${playback.current?.id}-${playback.index}',
-                      ),
-                      height: 40,
-                      positionStream: playback.player.stream.position,
-                      durationStream: playback.player.stream.duration,
-                      initialPosition: playback.player.state.position,
-                      initialDuration: playback.player.state.duration,
-                      onSeek: playback.seek,
-                    ),
-                  ),
-                SizedBox(
-                  height: 40,
-                  child: Row(children: controls.bottomButtonBar),
-                ),
-              ],
-            ),
-          ),
-          IgnorePointer(
-            child: StreamBuilder<bool>(
-              stream: playback.player.stream.buffering,
-              initialData: playback.player.state.buffering,
-              builder: (context, snapshot) => snapshot.data == true
-                  ? const Center(child: CircularProgressIndicator())
-                  : const SizedBox.shrink(),
-            ),
-          ),
-        ],
+  void _toggle() => onSelected(fit == BoxFit.fill ? previous : BoxFit.fill);
+
+  @override
+  Widget build(BuildContext context) {
+    final shortcuts = <ShortcutActivator, VoidCallback>{
+      const SingleActivator(LogicalKeyboardKey.space): playback.toggle,
+      const SingleActivator(LogicalKeyboardKey.mediaPlayPause): playback.toggle,
+      const SingleActivator(LogicalKeyboardKey.mediaTrackNext): playback.next,
+      const SingleActivator(LogicalKeyboardKey.mediaTrackPrevious):
+          playback.previous,
+      const SingleActivator(LogicalKeyboardKey.arrowLeft): () => playback.seek(
+        playback.player.state.position - const Duration(seconds: 5),
       ),
+      const SingleActivator(LogicalKeyboardKey.arrowRight): () => playback.seek(
+        playback.player.state.position + const Duration(seconds: 5),
+      ),
+      const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+          playback.setVolume(playback.player.state.volume + 5),
+      const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+          playback.setVolume(playback.player.state.volume - 5),
+      const SingleActivator(LogicalKeyboardKey.keyF): _toggle,
+      const SingleActivator(LogicalKeyboardKey.escape): () {
+        if (fit == BoxFit.fill) onSelected(previous);
+      },
+    };
+    final buttons = <Widget>[
+      IconButton(
+        tooltip: '上一首',
+        color: Colors.white,
+        onPressed: playback.previous,
+        icon: const Icon(Icons.skip_previous_rounded),
+      ),
+      IconButton(
+        tooltip: playback.playing ? '暂停' : '播放',
+        color: Colors.white,
+        onPressed: playback.toggle,
+        icon: Icon(
+          playback.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+        ),
+      ),
+      IconButton(
+        tooltip: '下一首',
+        color: Colors.white,
+        onPressed: playback.next,
+        icon: const Icon(Icons.skip_next_rounded),
+      ),
+    ];
+    final volume = StreamBuilder<double>(
+      stream: playback.player.stream.volume,
+      initialData: playback.player.state.volume,
+      builder: (context, snapshot) => Theme(
+        data: Theme.of(context).copyWith(
+          iconTheme: const IconThemeData(color: Colors.white),
+          textTheme: Theme.of(context).textTheme.apply(
+            bodyColor: Colors.white,
+            displayColor: Colors.white,
+          ),
+        ),
+        child: VolumeControl(
+          value: snapshot.data ?? 70,
+          onChanged: playback.setVolume,
+        ),
+      ),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        VideoControlsSurface(
+          shortcuts: shortcuts,
+          onFullscreen: _toggle,
+          onVolumeScroll: (delta) => playback.setVolume(
+            (playback.player.state.volume + (delta > 0 ? -5 : 5)).clamp(0, 100),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (fit == BoxFit.fill)
+                Theme(
+                  data: Theme.of(context).copyWith(
+                    textTheme: Theme.of(
+                      context,
+                    ).textTheme.apply(bodyColor: Colors.white),
+                  ),
+                  child: PlaybackTimeline(
+                    key: ValueKey(
+                      'video-timeline-${playback.current?.id}-${playback.index}',
+                    ),
+                    height: 40,
+                    positionStream: playback.player.stream.position,
+                    durationStream: playback.player.stream.duration,
+                    initialPosition: playback.player.state.position,
+                    initialDuration: playback.player.state.duration,
+                    onSeek: playback.seek,
+                  ),
+                ),
+              SizedBox(
+                height: 40,
+                child: LayoutBuilder(
+                  builder: (context, bounds) => Row(
+                    children: [
+                      ...buttons,
+                      if (bounds.maxWidth >= 520) ...[
+                        const Spacer(flex: 2),
+                        volume,
+                      ],
+                      Expanded(
+                        flex: 3,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (final mode in const {
+                                BoxFit.contain: '适配',
+                                BoxFit.cover: '填充',
+                                BoxFit.fill: '全屏',
+                              }.entries)
+                                TextButton(
+                                  key: ValueKey('display-${mode.key.name}'),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: Colors.white,
+                                    backgroundColor: fit == mode.key
+                                        ? Colors.white24
+                                        : Colors.transparent,
+                                    minimumSize: const Size(52, 32),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                  ),
+                                  onPressed: () => onSelected(mode.key),
+                                  child: Text(mode.value),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        IgnorePointer(
+          child: StreamBuilder<bool>(
+            stream: playback.player.stream.buffering,
+            initialData: playback.player.state.buffering,
+            builder: (context, snapshot) => snapshot.data == true
+                ? const Center(child: CircularProgressIndicator())
+                : const SizedBox.shrink(),
+          ),
+        ),
+      ],
     );
   }
 }
 
 class PlaybackBar extends StatelessWidget {
-  const PlaybackBar({
-    super.key,
-    required this.app,
-    required this.openPlayer,
-    this.showTimeline = true,
-    this.onFullscreen,
-  });
+  const PlaybackBar({super.key, required this.app, required this.openPlayer});
   final AppState app;
   final VoidCallback openPlayer;
-  final bool showTimeline;
-  final VoidCallback? onFullscreen;
   @override
   Widget build(BuildContext context) {
     final playback = app.playback;
@@ -425,19 +403,6 @@ class PlaybackBar extends StatelessWidget {
                 initialPosition: playback.player.state.position,
                 initialDuration: playback.player.state.duration,
                 onSeek: playback.seek,
-                beforeDuration:
-                    onFullscreen == null ||
-                        playback.audioOnly ||
-                        item == null ||
-                        item.isAudio
-                    ? null
-                    : IconButton(
-                        tooltip: '全屏',
-                        padding: EdgeInsets.zero,
-                        iconSize: 18,
-                        onPressed: onFullscreen,
-                        icon: const Icon(Icons.fullscreen_rounded),
-                      ),
               ),
               const SizedBox(height: 8),
               Row(
@@ -446,7 +411,12 @@ class PlaybackBar extends StatelessWidget {
                     key: const ValueKey('playback-artwork-link'),
                     onTap: openPlayer,
                     borderRadius: BorderRadius.circular(12),
-                    child: MediaArt(entry: item, width: 48, height: 48),
+                    child: MediaArt(
+                      entry: item,
+                      width: 48,
+                      height: 48,
+                      decodeWidth: 192,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

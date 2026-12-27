@@ -8,7 +8,7 @@ Windows / Ubuntu 24.04 上的 **Wallpaper Engine 视频订阅管理器与本地�
 
 - **订阅管理**：自动读取 Steam 注册表和 `libraryfolders.vdf`，发现多个库中的 `steamapps/workshop/content/431960`；读取 `project.json` 视频项目、预览、标题和标签。缓存浏览、搜索、收藏、排序、批量操作。
 - **播放队列**：视频或纯音频模式；顺序播放（末尾停止）、随机播放（避免连续重复）、单曲循环、列表循环；拖动排序、上一首/下一首、保存/重命名/更新/删除播放列表。
-- **视频播放**：使用 media_kit / libmpv，支持播放暂停、进度、音量、全屏。纯音频界面可选快速切换或节省资源；后台停止解码设置优先生效。托盘支持恢复窗口、暂停、切歌和退出。
+- **视频播放**：使用 media_kit / libmpv，支持播放暂停、进度、音量和图窗内适配、填充、全屏。纯音频界面可选快速切换或节省资源；后台停止解码设置优先生效。托盘支持恢复窗口、暂停、切歌和退出。
 - **本地媒体**：导入文件或递归导入文件夹，支持 MP4、MKV、WebM、MOV、AVI 等视频和 MP3、FLAC、WAV、M4A、OGG 等音频，共享收藏与播放列表。
 - **统一外观**：八种主题色、浅色/深色/跟随系统；卡片、菜单、下拉项与对话框统一圆角。
 - **预览隐私**：通过顶栏或设置中的「模糊预览」遮住封面和视频，播放控件保持清晰。在「设置 → 窗口与后台播放」打开「模糊预览时同时模糊标题」，即可在模糊预览期间遮住媒体库、概览、队列和播放器中的媒体标题，并隐藏托盘中的媒体名称。此选项默认关闭，重启后保留。
@@ -20,6 +20,14 @@ Windows / Ubuntu 24.04 上的 **Wallpaper Engine 视频订阅管理器与本地�
 - **统一图标**：白瓷声波图标提供原色、靛蓝、青碧、紫罗兰、樱桃和冰川六套配色。在「设置 → 外观 → 图标配色」中选择，界面主题色保持独立。侧栏、运行中的窗口和托盘在播放时显示暂停符号。Windows 默认桌面与开始菜单快捷方式使用所选配色的静态声波。官网演示的配色单独保存在浏览器中。
 
 开发时如需重新生成图标，在安装 Chrome 后运行 `npm ci --prefix tool/pages-tests` 和 `node tool/generate_icons.cjs`。
+
+## v1.1.7
+
+- 修复取消 Wallpaper Engine 订阅后，底栏持续提示「文件已移动或不可用」的问题。扫描会清理已失效的队列项，启动时也会检查旧版残留记录。暂时离线的订阅目录仍保留。
+- Windows 升级时更新桌面和开始菜单的快捷方式图标。旧版标准快捷方式会在启动后切换到所选配色。
+- 播放器标题条与「纯音频」按钮上下对齐。移除底部进度条的全屏按钮，鼠标移入圆角图窗即可选择「适配」「填充」「全屏」。默认等比填充，适配保留完整画面，全屏拉伸到图窗边缘。双击或按 F 切换图窗内全屏，Esc 返回。
+- 本地媒体与订阅库共用搜索和单键排序操作，分别记住排序。点击右侧「+」导入文件或文件夹。
+- 音频封面同步显示在播放器和底栏。播放器封面可切换显示方式，底栏缩略图始终等比填充。优先读取内嵌封面，也支持同名图片和音频目录下的 cover、folder 图片。
 
 ## v1.0.19
 
@@ -140,7 +148,7 @@ flutter test integration_test/video_switch_surface_test.dart -d windows
 flutter test integration_test/video_transition_test.dart -d windows
 flutter test integration_test/large_resume_test.dart -d windows
 flutter build windows --release
-./tool/package.ps1 -Version 1.1.6
+./tool/package.ps1 -Version 1.1.7
 ```
 
 保留 `windows/` 与 `linux/` 桌面平台；Pages 是独立静态介绍站，不是 Flutter Web。测试视频由 FFmpeg 的 `testsrc2` 与 `sine` 合成，不包含用户订阅内容。
@@ -178,7 +186,7 @@ PaperPlay 与 Valve / Wallpaper Engine 无隶属关系，不分发用户媒体�
 
 ## Ubuntu 24.04 amd64
 
-使用 `sudo apt install ./PaperPlay-1.1.6-ubuntu-24.04-amd64.deb` 安装。tar.gz 用户需安装 libvulkan1、libmpv2、libgtk-3-0t64、libayatana-appindicator3-1、libkeybinder-3.0-0、xdg-desktop-portal 及桌面对应的 portal 后端。支持原生 Steam、Flatpak、Snap 本地订阅目录与手动添加目录。
+使用 `sudo apt install ./PaperPlay-1.1.7-ubuntu-24.04-amd64.deb` 安装。tar.gz 用户需安装 libvulkan1、libmpv2、libgtk-3-0t64、libayatana-appindicator3-1、libkeybinder-3.0-0、xdg-desktop-portal 及桌面对应的 portal 后端。支持原生 Steam、Flatpak、Snap 本地订阅目录与手动添加目录。
 
 Linux 支持纯色及透明窗口，含统一标题栏、八方向缩放和列表边缘透明渐变。GNOME / Wayland 的桌面背景模糊需要 [Blur my Shell](https://extensions.gnome.org/extension/3193/blur-my-shell/)：安装与当前 GNOME 版本匹配的扩展，在扩展的 Applications 中启用应用模糊，并把 PaperPlay（`io.github.qianyuan1437.paperplay`）加入名单；应用内选择「亚克力（桌面扩展）」并调整背景不透明度。未配置扩展时只提供透明，不会假装已启用桌面模糊。GPU 优先读取 Intel/AMD DRM 进程计数，NVIDIA 使用 NVML；驱动仅提供整卡数据时卡片标注「整卡」，不伪装为进程占用。GNOME 托盘需要 Ubuntu AppIndicators 扩展。X11 路径由 CI 验证，Wayland 仍需实机验证。
 

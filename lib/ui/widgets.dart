@@ -207,11 +207,15 @@ class MediaArt extends StatelessWidget {
     this.width,
     this.height,
     this.radius = 12,
+    this.fit = BoxFit.cover,
+    this.decodeWidth = 640,
   });
   final MediaEntry? entry;
   final double? width;
   final double? height;
   final double radius;
+  final BoxFit fit;
+  final int decodeWidth;
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -258,10 +262,13 @@ class MediaArt extends StatelessWidget {
                             .round()
                             .clamp(64, 640),
                       )
-                    : ResizeImage(FileImage(File(entry!.preview!)), width: 640),
+                    : ResizeImage(
+                        FileImage(File(entry!.preview!)),
+                        width: decodeWidth,
+                      ),
                 width: width,
                 height: height,
-                fit: BoxFit.cover,
+                fit: fit,
                 frameBuilder: (context, child, frame, synchronous) {
                   if (synchronous || MediaQuery.disableAnimationsOf(context)) {
                     return child;

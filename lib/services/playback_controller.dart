@@ -29,10 +29,10 @@ class PlaybackController extends ChangeNotifier {
     if (native is NativePlayer) native.onLoadHooks.add(_armLoadedVideo);
     _subscriptions.add(
       player.stream.completed.listen((done) {
-        if (done && !_opening && _loadedItem != null) {
+        if (done && _loaded && !_opening && _loadedItem != null) {
           progress.positions.remove(_loadedItem!.id);
+          unawaited(next(manual: false));
         }
-        if (done && !_opening) unawaited(next(manual: false));
       }),
     );
     _subscriptions.add(player.stream.playing.listen((_) => notifyListeners()));
@@ -49,7 +49,7 @@ class PlaybackController extends ChangeNotifier {
     );
     _subscriptions.add(
       player.stream.error.listen((message) {
-        if (current != null && !_closing) _diagnostics.report(message);
+        if ((_loaded || _opening) && !_closing) _diagnostics.report(message);
       }),
     );
     _subscriptions.add(
@@ -72,7 +72,6 @@ class PlaybackController extends ChangeNotifier {
     configuration: const PlayerConfiguration(title: 'PaperPlay'),
   );
   late final VideoController video;
-  VoidCallback? onToggleFullscreen;
   VideoFrameFence? _frames;
   bool get videoReady => _frames?.ready ?? false;
 
@@ -525,6 +524,42 @@ class PlaybackController extends ChangeNotifier {
     queue.addAll(items);
     _changed();
   });
+
+  // Resolve entries inside the command queue so a concurrent jump or reorder
+  // cannot change which occurrence of a duplicate we keep selected.
+  Future<void> syncLibrary(
+    MediaSource source,
+    Map<String, MediaEntry> entries,
+    Set<String> missing,
+  ) => _serial(() async {
+    bool removed(MediaEntry e) => e.source == source && missing.contains(e.id);
+    final old = current;
+    final lostCurrent = old != null && removed(old);
+    final before = queue.take(index).where(removed).length;
+    queue.removeWhere(removed);
+    _history.removeWhere(removed);
+    for (var i = 0; i < queue.length; i++) {
+      final item = queue[i];
+      if (item.source == source) queue[i] = entries[item.id] ?? item;
+    }
+    index = queue.isEmpty ? 0 : (index - before).clamp(0, queue.length - 1);
+    if (!lostCurrent) {
+      if (_loaded) _loadedItem = current;
+      return;
+    }
+
+    // Never start playing a different track just because a scan completed.
+    // During startup there is no native player surface to stop yet.
+    final stop = _loaded;
+    _loaded = false;
+    _loadedItem = null;
+    _mediaGeneration++;
+    _resumeAfterSuppression = false;
+    _frames?.invalidate();
+    _diagnostics.reset();
+    if (stop) await player.stop();
+  });
+
   Future<void> clear() => _serial(() async {
     captureProgress();
     _frames?.invalidate();

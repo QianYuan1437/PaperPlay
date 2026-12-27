@@ -8,3 +8,7 @@ target_link_libraries(shell_identity_test PRIVATE shell32 propsys ole32 user32)
 set_target_properties(shell_identity_test PROPERTIES OUTPUT_NAME "PaperPlay shell test")
 enable_testing()
 add_test(NAME shell_identity COMMAND shell_identity_test)
+add_custom_command(TARGET shell_identity_test POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_directory
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../assets"
+    "$<TARGET_FILE_DIR:shell_identity_test>/data/flutter_assets/assets")

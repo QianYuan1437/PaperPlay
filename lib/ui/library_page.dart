@@ -49,21 +49,14 @@ class ImportMenu extends StatelessWidget {
         child: const Text('导入文件夹'),
       ),
     ],
-    builder: (context, controller, _) => FilledButton.icon(
-      style: _actionStyle,
+    builder: (context, controller, _) => IconButton.filled(
+      style: _iconStyle,
       key: const ValueKey('import-menu'),
+      tooltip: '导入文件或文件夹',
       onPressed: app.busy
           ? null
           : () => controller.isOpen ? controller.close() : controller.open(),
-      icon: const Icon(Icons.add_rounded, size: _toolbarIcon),
-      label: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('导入文件'),
-          SizedBox(width: 6),
-          Icon(Icons.expand_more_rounded, size: _toolbarIcon),
-        ],
-      ),
+      icon: const Icon(Icons.add_rounded),
     ),
   );
 }
@@ -111,22 +104,10 @@ class _LibraryPageState extends State<LibraryPage> {
   final search = TextEditingController();
   final scroll = ScrollController();
   bool favoritesOnly = false;
-  String sort = 'title';
+  String get sort => wallpaper ? app.subscriptionSort : app.localSort;
   String kind = 'all';
   AppState get app => widget.app;
   bool get wallpaper => widget.source == MediaSource.wallpaper;
-  @override
-  void initState() {
-    super.initState();
-    if (wallpaper) sort = app.subscriptionSort;
-  }
-
-  @override
-  void didUpdateWidget(covariant LibraryPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (wallpaper) sort = app.subscriptionSort;
-  }
-
   @override
   void dispose() {
     search.dispose();
@@ -186,7 +167,7 @@ class _LibraryPageState extends State<LibraryPage> {
           0.0,
           double.infinity,
         ) *
-        (wallpaper ? 12 : 24);
+        12;
     void enqueue() {
       app.playback.enqueue(actionItems);
       _toast('已加入播放队列');
@@ -203,7 +184,7 @@ class _LibraryPageState extends State<LibraryPage> {
               child: SizedBox(
                 height: _toolbarHeight,
                 width: constraints.maxWidth.clamp(
-                  (wallpaper ? 640.0 : 940.0) + extraTextWidth,
+                  640.0 + extraTextWidth,
                   double.infinity,
                 ),
                 child: Row(
@@ -240,15 +221,16 @@ class _LibraryPageState extends State<LibraryPage> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    if (!wallpaper)
-                      ImportMenu(app: app)
-                    else
-                      IconButton.outlined(
-                        style: _iconStyle,
-                        tooltip: '扫描订阅',
-                        onPressed: app.busy ? null : app.scan,
-                        icon: const Icon(Icons.refresh_rounded),
-                      ),
+                    IconButton.outlined(
+                      style: _iconStyle,
+                      tooltip: wallpaper ? '扫描订阅' : '刷新本地媒体',
+                      onPressed: app.busy
+                          ? null
+                          : wallpaper
+                          ? app.scan
+                          : app.refreshLocalMedia,
+                      icon: const Icon(Icons.refresh_rounded),
+                    ),
                     const SizedBox(width: 6),
                     IconButton.outlined(
                       style: _iconStyle,
@@ -263,44 +245,23 @@ class _LibraryPageState extends State<LibraryPage> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    if (wallpaper)
-                      IconButton.outlined(
-                        key: const ValueKey('subscription-sort'),
-                        style: _iconStyle,
-                        tooltip:
-                            '当前排序：${librarySortOptions[sort]}，点击切换为${librarySortOptions[nextSort]}',
-                        onPressed: () {
-                          setState(() => sort = nextSort);
-                          app.subscriptionSort = nextSort;
-                          app.changed();
-                        },
-                        icon: Icon(_sortIcons[sort]),
-                      )
-                    else
-                      ToggleButtons(
-                        borderRadius: _toolbarRadius,
-                        constraints: const BoxConstraints.tightFor(
-                          width: _toolbarHeight - 2,
-                          height: _toolbarHeight - 2,
-                        ),
-                        isSelected: [
-                          for (final key in librarySortOptions.keys)
-                            key == sort,
-                        ],
-                        onPressed: (i) => setState(
-                          () => sort = librarySortOptions.keys.elementAt(i),
-                        ),
-                        children: [
-                          for (final option in librarySortOptions.entries)
-                            Tooltip(
-                              message: option.value,
-                              child: Icon(
-                                _sortIcons[option.key],
-                                size: _toolbarIcon,
-                              ),
-                            ),
-                        ],
+                    IconButton.outlined(
+                      key: ValueKey(
+                        wallpaper ? 'subscription-sort' : 'local-sort',
                       ),
+                      style: _iconStyle,
+                      tooltip:
+                          '当前排序：${librarySortOptions[sort]}，点击切换为${librarySortOptions[nextSort]}',
+                      onPressed: () {
+                        if (wallpaper) {
+                          app.subscriptionSort = nextSort;
+                        } else {
+                          app.localSort = nextSort;
+                        }
+                        app.changed();
+                      },
+                      icon: Icon(_sortIcons[sort]),
+                    ),
                     const SizedBox(width: 6),
                     IconButton.outlined(
                       style: _iconStyle,
@@ -336,13 +297,13 @@ class _LibraryPageState extends State<LibraryPage> {
                       label: Text(chosen.isEmpty ? '播放全部' : '播放所选'),
                     ),
                     const SizedBox(width: 6),
-                    if (wallpaper &&
-                        chosen.isNotEmpty &&
-                        constraints.maxWidth < 700 + extraTextWidth)
+                    if (constraints.maxWidth <
+                            (wallpaper ? 700 : 790) + extraTextWidth &&
+                        (!wallpaper || chosen.isNotEmpty))
                       IconButton.outlined(
                         style: _iconStyle,
                         tooltip: '加入队列',
-                        onPressed: enqueue,
+                        onPressed: actionItems.isEmpty ? null : enqueue,
                         icon: const Icon(Icons.playlist_add_rounded),
                       )
                     else
@@ -366,16 +327,43 @@ class _LibraryPageState extends State<LibraryPage> {
                     ),
                     if (!wallpaper) ...[
                       const SizedBox(width: 6),
-                      RoundedSelect(
-                        style: _actionStyle,
-                        value: kind,
-                        options: const {
-                          'all': '全部类型',
-                          'video': '视频',
-                          'audio': '音频',
-                        },
-                        onSelected: (v) => setState(() => kind = v),
+                      MenuAnchor(
+                        menuChildren: [
+                          for (final option in const {
+                            'all': '全部类型',
+                            'video': '视频',
+                            'audio': '音频',
+                          }.entries)
+                            MenuItemButton(
+                              leadingIcon: Icon(
+                                kind == option.key ? Icons.check_rounded : null,
+                              ),
+                              onPressed: () =>
+                                  setState(() => kind = option.key),
+                              child: Text(option.value),
+                            ),
+                        ],
+                        builder: (context, controller, _) =>
+                            IconButton.outlined(
+                              style: _iconStyle,
+                              tooltip: switch (kind) {
+                                'audio' => '仅音频',
+                                'video' => '仅视频',
+                                _ => '全部类型',
+                              },
+                              isSelected: kind != 'all',
+                              icon: Icon(switch (kind) {
+                                'audio' => Icons.audiotrack_rounded,
+                                'video' => Icons.movie_rounded,
+                                _ => Icons.filter_list_rounded,
+                              }),
+                              onPressed: () => controller.isOpen
+                                  ? controller.close()
+                                  : controller.open(),
+                            ),
                       ),
+                      const SizedBox(width: 6),
+                      ImportMenu(app: app),
                     ],
                     if (chosen.isNotEmpty) ...[
                       const SizedBox(width: 6),

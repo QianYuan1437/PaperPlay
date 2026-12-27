@@ -184,7 +184,15 @@ void main() {
       expect(find.textContaining('测试视频'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('playback-title-link')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('player-toolbar')), findsOneWidget);
+      final title = tester.getRect(
+        find.byKey(const ValueKey('player-toolbar')),
+      );
+      final audio = tester.getRect(
+        find.byKey(const ValueKey('global-audio-toggle')),
+      );
+      expect(title.top, closeTo(audio.top, 0.5));
+      expect(title.bottom, closeTo(audio.bottom, 0.5));
+      expect(find.byTooltip('全屏'), findsNothing);
       expect(find.textContaining('测试视频'), findsNothing);
       await tester.tap(find.byType(BlurToggle));
       await tester.pumpAndSettle();

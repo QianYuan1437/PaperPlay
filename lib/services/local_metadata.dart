@@ -13,6 +13,25 @@ class LocalMetadata {
     FileStat stat,
     String cacheDirectory,
   ) {
+    // Sidecar artwork can change without the media file's timestamp changing.
+    // Only cache embedded art. Check adjacent images again on each refresh.
+    String? sidecar(bool? audio) {
+      final stems = [
+        p.withoutExtension(file.path),
+        if (audio ?? audioExtensions.contains(extension(file.path))) ...[
+          p.join(file.parent.path, 'cover'),
+          p.join(file.parent.path, 'folder'),
+        ],
+      ];
+      for (final stem in stems) {
+        for (final ext in ['jpg', 'jpeg', 'png', 'webp']) {
+          final image = File('$stem.$ext');
+          if (image.existsSync()) return image.absolute.path;
+        }
+      }
+      return null;
+    }
+
     final key = sha256
         .convert(
           utf8.encode(
@@ -26,7 +45,8 @@ class LocalMetadata {
         final data = jsonDecode(cached.readAsStringSync()) as Map;
         final preview = data['preview'] as String?;
         if (preview == null || File(preview).existsSync()) {
-          return (preview: preview, audio: data['audio'] as bool?);
+          final audio = data['audio'] as bool?;
+          return (preview: preview ?? sidecar(audio), audio: audio);
         }
       }
     } catch (_) {
@@ -67,7 +87,7 @@ class LocalMetadata {
     } catch (_) {
       /* A read-only cache is optional. */
     }
-    return (preview: preview, audio: audio);
+    return (preview: preview ?? sidecar(audio), audio: audio);
   }
 
   // The metadata library exposes covers but not track kinds. Inspect only the

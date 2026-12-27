@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.1.6"
+  #define AppVersion "1.1.7"
 #endif
 #define AppUserModelId "QianYuan1437.PaperPlay"
 #ifndef SourceDir
@@ -36,8 +36,8 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
-Name: "{group}\PaperPlay"; Filename: "{app}\paperplay.exe"; WorkingDir: "{app}"; IconFilename: "{app}\paperplay.exe"; IconIndex: 0; AppUserModelID: "{#AppUserModelId}"
-Name: "{autodesktop}\PaperPlay"; Filename: "{app}\paperplay.exe"; WorkingDir: "{app}"; IconFilename: "{app}\paperplay.exe"; IconIndex: 0; AppUserModelID: "{#AppUserModelId}"; Tasks: desktopicon
+Name: "{group}\PaperPlay"; Filename: "{app}\paperplay.exe"; WorkingDir: "{app}"; IconFilename: "{app}\data\flutter_assets\assets\tray.ico"; IconIndex: 0; AppUserModelID: "{#AppUserModelId}"
+Name: "{autodesktop}\PaperPlay"; Filename: "{app}\paperplay.exe"; WorkingDir: "{app}"; IconFilename: "{app}\data\flutter_assets\assets\tray.ico"; IconIndex: 0; AppUserModelID: "{#AppUserModelId}"; Tasks: desktopicon
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\paperplay.exe"; ValueType: string; ValueName: ""; ValueData: "{app}\paperplay.exe"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\paperplay.exe"; ValueType: string; ValueName: "Path"; ValueData: "{app}"

@@ -138,6 +138,7 @@ class SteamScanner {
   static Future<ScanResult> scanRoots(List<String> roots) async {
     final items = <String, MediaEntry>{};
     final warnings = <String>[];
+    final scanned = <String>[];
     var skipped = 0;
     for (final root in roots) {
       try {
@@ -185,13 +186,14 @@ class SteamScanner {
             warnings.add('${p.basename(dir.path)}：$e');
           }
         }
+        scanned.add(root);
       } on FileSystemException catch (e) {
         warnings.add('$root：${e.message}');
       }
     }
     final sorted = items.values.toList()
       ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
-    return ScanResult(sorted, roots, warnings, skipped);
+    return ScanResult(sorted, scanned, warnings, skipped);
   }
 
   static Future<String?> _safeFile(String root, dynamic relative) async {
