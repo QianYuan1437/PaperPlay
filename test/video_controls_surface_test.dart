@@ -1,14 +1,13 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paperplay/ui/playback_timeline.dart';
 import 'package:paperplay/ui/video_controls_surface.dart';
 
 void main() {
-  testWidgets('long drag stays visible; leaving and releasing recovers hover', (
+  testWidgets('selector stays visible during a press and hides after leaving', (
     tester,
   ) async {
-    final seeks = <Duration>[];
+    var selections = 0;
     var fullscreen = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -20,14 +19,9 @@ void main() {
               child: VideoControlsSurface(
                 shortcuts: const {},
                 onFullscreen: () => fullscreen++,
-                onVolumeScroll: (_) {},
-                child: PlaybackTimeline(
-                  height: 40,
-                  positionStream: const Stream.empty(),
-                  durationStream: const Stream.empty(),
-                  initialPosition: const Duration(seconds: 10),
-                  initialDuration: const Duration(seconds: 100),
-                  onSeek: seeks.add,
+                child: TextButton(
+                  onPressed: () => selections++,
+                  child: const Text('填充'),
                 ),
               ),
             ),
@@ -40,10 +34,12 @@ void main() {
     await mouse.addPointer(location: Offset.zero);
     await mouse.moveTo(tester.getCenter(surface));
     await tester.pumpAndSettle();
-    final rect = tester.getRect(find.byType(Slider));
+    final rect = tester.getRect(find.byType(TextButton));
+    final frame = tester.getRect(surface);
+    expect(frame.right - rect.right, 15);
+    expect(frame.bottom - rect.bottom, 15);
     await mouse.moveTo(rect.center);
     await mouse.down(rect.center);
-    await mouse.moveTo(Offset(rect.right - 30, rect.center.dy - 10));
     await tester.pump(const Duration(seconds: 5));
     expect(
       tester
@@ -53,11 +49,13 @@ void main() {
           .opacity,
       1,
     );
-    expect(seeks, isEmpty);
-    await mouse.moveTo(Offset(rect.right + 100, rect.center.dy));
+    expect(selections, 0);
     await mouse.up();
     await tester.pumpAndSettle();
-    expect(seeks, hasLength(1));
+    expect(selections, 1);
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(find.text('填充').hitTestable(), findsNothing);
     expect(fullscreen, 0);
     await mouse.moveTo(tester.getCenter(surface));
     await tester.pump();

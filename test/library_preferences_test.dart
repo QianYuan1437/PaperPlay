@@ -491,19 +491,36 @@ void main() {
       expect(app.iconPalette, IconPalette.wave);
       final accent = app.accent;
       final palette = find.byKey(const ValueKey('icon-palette'));
-      await tester.tap(palette);
-      await tester.pumpAndSettle();
+      final choices = find.descendant(
+        of: palette,
+        matching: find.byType(ChoiceChip),
+      );
+      expect(choices, findsNWidgets(IconPalette.values.length));
+      expect(
+        find.descendant(of: palette, matching: find.byType(MenuAnchor)),
+        findsNothing,
+      );
       for (final color in IconPalette.values) {
+        final chip = tester.widget<ChoiceChip>(find.byKey(ValueKey(color)));
+        expect((chip.label as Text).data, color.label);
         expect(
-          find.widgetWithText(MenuItemButton, color.label),
-          findsOneWidget,
+          ((chip.avatar as Image).image as AssetImage).assetName,
+          color.asset(),
         );
+        expect(chip.selected, color == app.iconPalette);
       }
-      await tester.tap(find.widgetWithText(MenuItemButton, '青碧'));
+      await tester.tap(find.byKey(const ValueKey(IconPalette.mint)));
       await tester.pumpAndSettle();
       expect(app.iconPalette, IconPalette.mint);
       expect(app.accent, accent);
       expect(store.data['iconPalette'], 'mint');
+      expect(
+        tester
+            .widgetList<ChoiceChip>(choices)
+            .singleWhere((chip) => chip.selected)
+            .key,
+        const ValueKey(IconPalette.mint),
+      );
       expect(
         find.descendant(of: palette, matching: find.text('青碧')),
         findsOneWidget,

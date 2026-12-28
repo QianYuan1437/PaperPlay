@@ -134,6 +134,7 @@ class _PlayerViewState extends State<PlayerView> {
                     ),
                   if (!showAudio && restored)
                     MediaArt(
+                      key: const ValueKey('load-restored-video'),
                       entry: item,
                       radius: 0,
                       fit: _fit,
@@ -171,15 +172,6 @@ class _PlayerViewState extends State<PlayerView> {
                     previous: _previous,
                     onSelected: _selectFit,
                   ),
-                  if (restored)
-                    Center(
-                      child: FilledButton.icon(
-                        key: const ValueKey('load-restored-video'),
-                        onPressed: playback.toggle,
-                        icon: const Icon(Icons.play_arrow_rounded),
-                        label: const Text('播放'),
-                      ),
-                    ),
                 ],
               );
         return ClipRRect(
@@ -193,8 +185,7 @@ class _PlayerViewState extends State<PlayerView> {
   );
 }
 
-// Both album art and video share the same in-frame controls. No native
-// fullscreen route is created, so the surrounding shell stays interactive.
+// Video and album art share one fit selector inside the rounded frame.
 class _VideoControls extends StatelessWidget {
   const _VideoControls({
     required this.playback,
@@ -232,122 +223,42 @@ class _VideoControls extends StatelessWidget {
         if (fit == BoxFit.fill) onSelected(previous);
       },
     };
-    final buttons = <Widget>[
-      IconButton(
-        tooltip: '上一首',
-        color: Colors.white,
-        onPressed: playback.previous,
-        icon: const Icon(Icons.skip_previous_rounded),
-      ),
-      IconButton(
-        tooltip: playback.playing ? '暂停' : '播放',
-        color: Colors.white,
-        onPressed: playback.toggle,
-        icon: Icon(
-          playback.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-        ),
-      ),
-      IconButton(
-        tooltip: '下一首',
-        color: Colors.white,
-        onPressed: playback.next,
-        icon: const Icon(Icons.skip_next_rounded),
-      ),
-    ];
-    final volume = StreamBuilder<double>(
-      stream: playback.player.stream.volume,
-      initialData: playback.player.state.volume,
-      builder: (context, snapshot) => Theme(
-        data: Theme.of(context).copyWith(
-          iconTheme: const IconThemeData(color: Colors.white),
-          textTheme: Theme.of(context).textTheme.apply(
-            bodyColor: Colors.white,
-            displayColor: Colors.white,
-          ),
-        ),
-        child: VolumeControl(
-          value: snapshot.data ?? 70,
-          onChanged: playback.setVolume,
-        ),
-      ),
-    );
     return Stack(
       fit: StackFit.expand,
       children: [
         VideoControlsSurface(
           shortcuts: shortcuts,
           onFullscreen: _toggle,
-          onVolumeScroll: (delta) => playback.setVolume(
-            (playback.player.state.volume + (delta > 0 ? -5 : 5)).clamp(0, 100),
-          ),
-          child: Column(
+          onTap: !playback.mediaLoaded && !playback.opening
+              ? playback.toggle
+              : null,
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (fit == BoxFit.fill)
-                Theme(
-                  data: Theme.of(context).copyWith(
-                    textTheme: Theme.of(
-                      context,
-                    ).textTheme.apply(bodyColor: Colors.white),
-                  ),
-                  child: PlaybackTimeline(
-                    key: ValueKey(
-                      'video-timeline-${playback.current?.id}-${playback.index}',
+              for (final mode in const {
+                BoxFit.contain: '适配',
+                BoxFit.cover: '填充',
+                BoxFit.fill: '全屏',
+              }.entries)
+                Semantics(
+                  selected: fit == mode.key,
+                  child: TextButton(
+                    key: ValueKey('display-${mode.key.name}'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      backgroundColor: fit == mode.key
+                          ? Colors.white24
+                          : Colors.transparent,
+                      minimumSize: const Size(52, 32),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      shape: const StadiumBorder(),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.standard,
                     ),
-                    height: 40,
-                    positionStream: playback.player.stream.position,
-                    durationStream: playback.player.stream.duration,
-                    initialPosition: playback.player.state.position,
-                    initialDuration: playback.player.state.duration,
-                    onSeek: playback.seek,
+                    onPressed: () => onSelected(mode.key),
+                    child: Text(mode.value),
                   ),
                 ),
-              SizedBox(
-                height: 40,
-                child: LayoutBuilder(
-                  builder: (context, bounds) => Row(
-                    children: [
-                      ...buttons,
-                      if (bounds.maxWidth >= 520) ...[
-                        const Spacer(flex: 2),
-                        volume,
-                      ],
-                      Expanded(
-                        flex: 3,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerRight,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (final mode in const {
-                                BoxFit.contain: '适配',
-                                BoxFit.cover: '填充',
-                                BoxFit.fill: '全屏',
-                              }.entries)
-                                TextButton(
-                                  key: ValueKey('display-${mode.key.name}'),
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: Colors.white,
-                                    backgroundColor: fit == mode.key
-                                        ? Colors.white24
-                                        : Colors.transparent,
-                                    minimumSize: const Size(52, 32),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                    ),
-                                  ),
-                                  onPressed: () => onSelected(mode.key),
-                                  child: Text(mode.value),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
             ],
           ),
         ),
@@ -396,7 +307,6 @@ class PlaybackBar extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               PlaybackTimeline(
-                // Other pages and audio-only playback still need a timeline.
                 key: ValueKey('${item?.id}-${playback.index}'),
                 positionStream: playback.player.stream.position,
                 durationStream: playback.player.stream.duration,

@@ -320,13 +320,12 @@ void main() {
                   .height,
             );
             // A palette change must reach the desktop even while playback is paused.
-            final palette = find.byKey(const ValueKey('icon-palette'));
+            final palette = find.byKey(const ValueKey(IconPalette.glacier));
             await tester.ensureVisible(palette);
             await tester.pumpAndSettle();
             await tester.tap(palette);
             await tester.pumpAndSettle();
-            await tester.tap(find.widgetWithText(MenuItemButton, '冰川'));
-            await tester.pumpAndSettle();
+            expect(tester.widget<ChoiceChip>(palette).selected, isTrue);
             await desktop.syncPlaybackIndicator();
             expect(desktop.displayedPalette, IconPalette.glacier);
             expect(

@@ -357,7 +357,7 @@ class PlaybackController extends ChangeNotifier {
     _loadingConfigured = true;
   }
 
-  /// Both timelines and keyboard shortcuts share the media command queue.
+  /// The playback bar and keyboard shortcuts share the media command queue.
   /// Drop superseded seeks and never apply an old drag to a newly opened file.
   Future<void> seek(Duration position) {
     final generation = _mediaGeneration;

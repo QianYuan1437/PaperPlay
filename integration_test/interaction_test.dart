@@ -150,6 +150,21 @@ void main() {
       for (final size in [const Size(800, 560), const Size(1040, 700)]) {
         await windowManager.setSize(size);
         await tester.pumpAndSettle();
+        final tray = find.byKey(const ValueKey('tray-caption'));
+        final trayRect = tester.getRect(tray);
+        final blur = tester.getRect(find.byType(BlurToggle));
+        final caption = tester.getRect(find.byType(WindowCaption));
+        expect(trayRect.top, blur.top);
+        expect(trayRect.bottom, blur.bottom);
+        expect(trayRect.top, caption.top);
+        expect(trayRect.bottom, caption.bottom);
+        expect(trayRect.width, caption.width / 3);
+        expect(
+          tester.widget<IconButton>(tray).style!.shape!.resolve({
+            WidgetState.hovered,
+          }),
+          const RoundedRectangleBorder(),
+        );
         final logo = tester.getRect(find.byType(BrandIcon));
         expect(logo.top, inInclusiveRange(16, 26));
         expect(

@@ -68,6 +68,9 @@ class _AppShellState extends State<AppShell> {
           showAbout: settingsVisit > 0,
         ),
       };
+      const controlHeight = 30.0;
+      const captionWidth = 46.0;
+      final brightness = Theme.of(context).brightness;
       final titleBar = SizedBox(
         height: 38,
         child: Row(
@@ -80,7 +83,7 @@ class _AppShellState extends State<AppShell> {
                     listenable: app.playback,
                     builder: (context, _) => Container(
                       key: index == 3 ? const ValueKey('player-toolbar') : null,
-                      height: 30,
+                      height: controlHeight,
                       alignment: Alignment.centerLeft,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       decoration: index != 3
@@ -121,17 +124,34 @@ class _AppShellState extends State<AppShell> {
               padding: const EdgeInsets.only(top: 4),
               child: BlurToggle(app: app),
             ),
-            IconButton(
-              tooltip: '收起到托盘',
-              iconSize: 18,
-              onPressed: widget.desktop.hide,
-              icon: const Icon(Icons.expand_more_rounded),
-            ),
-            SizedBox(
-              width: 138,
-              child: WindowCaption(
-                brightness: Theme.of(context).brightness,
-                backgroundColor: Colors.transparent,
+            Padding(
+              padding: const EdgeInsets.only(top: 4, left: 6),
+              child: SizedBox(
+                height: controlHeight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: captionWidth,
+                      child: IconButton(
+                        key: const ValueKey('tray-caption'),
+                        tooltip: '收起到托盘',
+                        iconSize: 18,
+                        style: _trayButtonStyle(brightness),
+                        onPressed: widget.desktop.hide,
+                        icon: const Icon(Icons.expand_more_rounded),
+                      ),
+                    ),
+                    SizedBox(
+                      width: captionWidth * 3,
+                      child: WindowCaption(
+                        brightness: brightness,
+                        backgroundColor: Colors.transparent,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -339,3 +359,17 @@ class _AppShellState extends State<AppShell> {
     },
   );
 }
+
+// WindowCaptionButton always paints a built-in window glyph. Use the same
+// rectangular hover and pressed colors for our custom tray chevron.
+ButtonStyle _trayButtonStyle(Brightness brightness) => ButtonStyle(
+  padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+  shape: const WidgetStatePropertyAll(RoundedRectangleBorder()),
+  splashFactory: NoSplash.splashFactory,
+  overlayColor: WidgetStateProperty.resolveWith((states) {
+    final pressed = states.contains(WidgetState.pressed);
+    return brightness == Brightness.dark
+        ? Colors.white.withValues(alpha: pressed ? 0.0419 : 0.0605)
+        : Colors.black.withValues(alpha: pressed ? 0.0241 : 0.0373);
+  }),
+);

@@ -6,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:paperplay/app_state.dart';
+import 'package:paperplay/services/library_store.dart';
+import 'package:paperplay/ui/volume_control.dart';
 import 'package:paperplay/models/media_entry.dart';
 import 'package:paperplay/services/playback_controller.dart';
 import 'package:paperplay/ui/player_view.dart';
@@ -13,18 +16,31 @@ import 'package:paperplay/ui/playback_timeline.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('video surface previews a drag without seeking on every move', (
+  testWidgets('only the bottom bar controls playback in all display modes', (
     tester,
   ) async {
     MediaKit.ensureInitialized();
     final playback = PlaybackController();
+    final temp = await Directory.systemTemp.createTemp('paperplay-seek-');
+    final store = LibraryStore(File('${temp.path}/library.json'));
+    final app = AppState(store, playback);
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
       await playback.shutdown();
+      await store.flush();
+      app.dispose();
+      await temp.delete(recursive: true);
     });
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: PlayerView(playback: playback)),
+        home: Scaffold(
+          body: Column(
+            children: [
+              Expanded(child: PlayerView(playback: playback, fill: true)),
+              PlaybackBar(app: app, openPlayer: () {}),
+            ],
+          ),
+        ),
       ),
     );
     await (playback.player.platform as NativePlayer).setProperty('ao', 'null');
@@ -44,14 +60,43 @@ void main() {
     await mouse.addPointer(location: Offset.zero);
     await mouse.moveTo(tester.getCenter(find.byType(Video)));
     await tester.pumpAndSettle();
-    expect(find.byType(PlaybackTimeline), findsNothing);
+    void checkControls() {
+      final view = find.byType(PlayerView);
+      final bar = find.byType(PlaybackBar);
+      for (final finder in [
+        find.byType(PlaybackTimeline),
+        find.byType(VolumeControl),
+        find.byTooltip('上一首'),
+        find.byTooltip('下一首'),
+        find.byTooltip('播放'),
+      ]) {
+        expect(find.descendant(of: view, matching: finder), findsNothing);
+        expect(find.descendant(of: bar, matching: finder), findsOneWidget);
+      }
+      expect(
+        find.descendant(of: view, matching: find.byType(Slider)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: view, matching: find.byType(TextButton)),
+        findsNWidgets(3),
+      );
+      final frame = tester.getRect(view);
+      final selector = tester.getRect(find.text('全屏'));
+      expect(frame.right - selector.right, inInclusiveRange(10, 40));
+      expect(frame.bottom - selector.bottom, inInclusiveRange(10, 40));
+    }
+
+    checkControls();
     final videoState = tester.state<VideoState>(find.byType(Video));
     expect(tester.widget<Video>(find.byType(Video)).fit, BoxFit.cover);
     await tester.tap(find.text('适配'));
     await tester.pumpAndSettle();
     expect(tester.widget<Video>(find.byType(Video)).fit, BoxFit.contain);
+    checkControls();
     await tester.tap(find.text('全屏'));
     await tester.pumpAndSettle();
+    checkControls();
     expect(videoState.isFullscreen(), isFalse);
     expect(tester.widget<Video>(find.byType(Video)).fit, BoxFit.fill);
     await mouse.moveTo(tester.getCenter(find.byType(Video)));
@@ -81,7 +126,7 @@ void main() {
       lessThan(const Duration(milliseconds: 150)),
       reason: 'Pointer movement must not queue expensive precise decoder seeks',
     );
-    // Real users can hold a drag past the desktop controls' hover timeout.
+    // A bottom-bar drag must still seek once after the in-frame selector hides.
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 3400)),
     );
@@ -97,7 +142,7 @@ void main() {
             find.byKey(const ValueKey('video-controls-opacity')),
           )
           .opacity,
-      1,
+      0,
     );
     await mouse.up();
     await tester.runAsync(
@@ -135,7 +180,7 @@ void main() {
             find.byKey(const ValueKey('video-controls-opacity')),
           )
           .opacity,
-      1,
+      0,
     );
     await mouse.up();
     await tester.runAsync(
@@ -176,7 +221,7 @@ void main() {
             find.byKey(const ValueKey('video-controls-opacity')),
           )
           .opacity,
-      1,
+      0,
     );
     await mouse.up();
     await tester.runAsync(
@@ -186,10 +231,12 @@ void main() {
       playback.player.state.position,
       greaterThan(const Duration(seconds: 7)),
     );
+    await mouse.moveTo(tester.getCenter(find.byType(Video)));
+    await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(tester.widget<Video>(find.byType(Video)).fit, BoxFit.contain);
-    expect(find.byType(PlaybackTimeline), findsNothing);
+    checkControls();
     await tester.pumpAndSettle();
     await mouse.removePointer();
   });

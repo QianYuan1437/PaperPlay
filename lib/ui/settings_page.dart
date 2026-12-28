@@ -93,47 +93,30 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
             ],
           ),
+          const SizedBox(height: 12),
+          const Text('图标配色'),
           const SizedBox(height: 8),
-          ListTile(
-            title: const Text('图标配色'),
-            trailing: MenuAnchor(
-              menuChildren: [
-                for (final palette in IconPalette.values)
-                  MenuItemButton(
-                    leadingIcon: Image.asset(
-                      palette.asset(),
-                      width: 24,
-                      height: 24,
-                    ),
-                    onPressed: () {
-                      if (app.iconPalette == palette) return;
+          Wrap(
+            key: const ValueKey('icon-palette'),
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final palette in IconPalette.values)
+                RepaintBoundary(
+                  child: ChoiceChip(
+                    key: ValueKey(palette),
+                    showCheckmark: false,
+                    avatar: Image.asset(palette.asset(), width: 22, height: 22),
+                    label: Text(palette.label),
+                    selected: app.iconPalette == palette,
+                    onSelected: (selected) {
+                      if (!selected) return;
                       app.iconPalette = palette;
                       app.changed();
                     },
-                    child: Text(palette.label),
                   ),
-              ],
-              builder: (context, controller, _) => OutlinedButton(
-                key: const ValueKey('icon-palette'),
-                onPressed: () =>
-                    controller.isOpen ? controller.close() : controller.open(),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Image.asset(
-                      app.iconPalette.asset(),
-                      width: 24,
-                      height: 24,
-                      gaplessPlayback: true,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(app.iconPalette.label),
-                    const SizedBox(width: 8),
-                    const Icon(Icons.expand_more_rounded, size: 18),
-                  ],
                 ),
-              ),
-            ),
+            ],
           ),
           SwitchListTile(
             title: const Text('模糊预览'),

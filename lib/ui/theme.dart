@@ -179,6 +179,8 @@ ThemeData buildTheme(
       ),
     ),
     tooltipTheme: TooltipThemeData(
+      // Both themes use a dark tooltip surface.
+      textStyle: const TextStyle(color: Colors.white, fontSize: 12),
       decoration: BoxDecoration(
         color: dark ? const Color(0xFF2A2A36) : const Color(0xFF30303A),
         borderRadius: BorderRadius.circular(8),

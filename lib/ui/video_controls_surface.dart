@@ -1,21 +1,19 @@
 import 'dart:async';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
-/// Hover controls stay mounted and cannot disappear while a pointer is down.
-/// No parent pan recognizer competes with the timeline's horizontal drag.
+/// Only the fit selector overlays the picture. Keep it visible during a press.
 class VideoControlsSurface extends StatefulWidget {
   const VideoControlsSurface({
     super.key,
     required this.child,
     required this.shortcuts,
     required this.onFullscreen,
-    required this.onVolumeScroll,
+    this.onTap,
   });
   final Widget child;
   final Map<ShortcutActivator, VoidCallback> shortcuts;
   final VoidCallback onFullscreen;
-  final ValueChanged<double> onVolumeScroll;
+  final VoidCallback? onTap;
 
   @override
   State<VideoControlsSurface> createState() => _VideoControlsSurfaceState();
@@ -85,17 +83,12 @@ class _VideoControlsSurfaceState extends State<VideoControlsSurface> {
           onPointerMove: (_) => _show(),
           onPointerUp: _release,
           onPointerCancel: _release,
-          onPointerSignal: (event) {
-            if (event is PointerScrollEvent && event.scrollDelta.dy != 0) {
-              _show();
-              widget.onVolumeScroll(event.scrollDelta.dy);
-            }
-          },
           child: Stack(
             fit: StackFit.expand,
             children: [
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
+                onTap: widget.onTap,
                 onDoubleTap: widget.onFullscreen,
               ),
               AnimatedOpacity(
@@ -108,35 +101,22 @@ class _VideoControlsSurfaceState extends State<VideoControlsSurface> {
                   ignoring: !_visible,
                   child: ExcludeFocus(
                     excluding: !_visible,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                stops: [0.55, 1],
-                                colors: [Colors.transparent, Color(0xB3000000)],
-                              ),
-                            ),
-                          ),
-                        ),
-                        Align(
-                          alignment: Alignment.bottomCenter,
+                    child: Align(
+                      alignment: Alignment.bottomRight,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
                           child: Material(
-                            color: Colors.transparent,
+                            color: const Color(0xA6000000),
+                            shape: const StadiumBorder(),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
+                              padding: const EdgeInsets.all(3),
                               child: widget.child,
                             ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

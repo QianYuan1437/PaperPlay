@@ -4,7 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:media_kit/media_kit.dart';
-import 'package:media_kit_video/media_kit_video.dart';
+import 'package:paperplay/ui/video_controls_surface.dart';
 import 'package:paperplay/app_state.dart';
 import 'package:paperplay/models/media_entry.dart';
 import 'package:paperplay/services/library_store.dart';
@@ -67,18 +67,9 @@ void main() {
     await tester.pumpAndSettle();
     await (playback.player.platform as NativePlayer).setProperty('ao', 'null');
     expect(playback.player.state.playlist.medias, isEmpty);
-    final restoreButton = find.byKey(const ValueKey('load-restored-video'));
-    if (restoreButton.evaluate().isNotEmpty) {
-      await tester.tap(restoreButton);
-    } else {
-      // Exercise the original media_kit control as the red reproduction.
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.addPointer(location: Offset.zero);
-      await mouse.moveTo(tester.getCenter(find.byType(Video)));
-      await tester.pump(const Duration(milliseconds: 200));
-      final control = find.byType(MaterialDesktopPlayOrPauseButton);
-      await tester.tap(control);
-    }
+    expect(find.byKey(const ValueKey('load-restored-video')), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
+    await tester.tap(find.byType(VideoControlsSurface));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 900)),
     );
@@ -86,8 +77,7 @@ void main() {
     expect(
       playback.player.state.playlist.medias,
       isNotEmpty,
-      reason:
-          'The video play button must load the restored file, not toggle an empty native player',
+      reason: 'Tapping the restored preview must load the file',
     );
     expect(playback.player.state.duration, greaterThan(Duration.zero));
     expect(playback.player.state.position, greaterThan(Duration.zero));
