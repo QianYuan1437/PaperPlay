@@ -1,10 +1,19 @@
 enum VideoLoading { disk, memory }
 
+// Zero is an explicit selection, never a byte budget passed to mpv.
+const fileSizeCache = 0;
+const videoCacheOptions = {
+  128: '128 MB',
+  256: '256 MB',
+  512: '512 MB',
+  fileSizeCache: '文件大小',
+};
+
 /// Bounds demuxed packet storage, not decoded frames or total process memory.
-/// libmpv reads asynchronously; no Dart byte copies or whole-file allocations.
+/// A RAM source needs only the small demuxer buffer used for local files.
 Map<String, String> videoLoadingProperties(VideoLoading mode, int cacheMiB) {
   final budget = [128, 256, 512].contains(cacheMiB) ? cacheMiB : 256;
-  final memory = mode == VideoLoading.memory;
+  final memory = mode == VideoLoading.memory && cacheMiB != fileSizeCache;
   return {
     'cache': memory ? 'yes' : 'no',
     'cache-on-disk': 'no',

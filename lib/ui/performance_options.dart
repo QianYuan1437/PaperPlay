@@ -65,10 +65,16 @@ class PerformanceOptions extends StatelessWidget {
             if (app.playback.loadingMode == VideoLoading.memory)
               ListTile(
                 title: const Text('视频缓存上限'),
+                subtitle: app.playback.videoCacheMiB == fileSizeCache
+                    ? Text(
+                        app.playback.cacheNote ??
+                            '整段载入当前文件，切换文件时释放。内存不足时改用分段缓存。',
+                      )
+                    : null,
                 trailing: RoundedSelect(
                   key: const ValueKey('video-cache-limit'),
                   value: app.playback.videoCacheMiB,
-                  options: const {128: '128 MB', 256: '256 MB', 512: '512 MB'},
+                  options: videoCacheOptions,
                   onSelected: (value) => app.playback.setLoading(
                     VideoLoading.memory,
                     cacheMiB: value,

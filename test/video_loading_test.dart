@@ -2,6 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paperplay/models/video_loading.dart';
 
 void main() {
+  test('whole file uses a small demux buffer and never spools to disk', () {
+    expect(videoCacheOptions[fileSizeCache], '文件大小');
+    expect(
+      videoLoadingProperties(VideoLoading.memory, fileSizeCache),
+      videoLoadingProperties(VideoLoading.disk, 128),
+    );
+  });
   test(
     'memory cache divides a bounded budget between forward and reverse seeks',
     () {

@@ -12,7 +12,7 @@ class VideoFrameFence extends ChangeNotifier {
     boundTexture.addListener(_bindingChanged);
   }
 
-  static final _library = DynamicLibrary.open(
+  static final library = DynamicLibrary.open(
     p.join(
       File(Platform.resolvedExecutable).parent.path,
       Platform.isLinux ? 'lib' : '.',
@@ -21,11 +21,11 @@ class VideoFrameFence extends ChangeNotifier {
           : 'media_kit_video_plugin.dll',
     ),
   );
-  static final _request = _library
+  static final _request = library
       .lookupFunction<Int64 Function(Int64), int Function(int)>(
         'PaperPlayRequestVideoFrame',
       );
-  static final _isReady = _library
+  static final _isReady = library
       .lookupFunction<
         Int32 Function(Int64, Int64, Int64),
         int Function(int, int, int)

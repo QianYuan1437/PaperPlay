@@ -19,3 +19,6 @@ target_sources(media_kit_video_plugin PRIVATE
   "${PATCH_DIR}/video_output.cc" "${PATCH_DIR}/angle_surface_manager.cc"
   "${PATCH_DIR}/frame_state.cc")
 target_include_directories(media_kit_video_plugin PRIVATE "${MEDIA_KIT_DIR}")
+
+target_sources(media_kit_video_plugin PRIVATE "${CMAKE_SOURCE_DIR}/../native/file_cache.cc")
+target_compile_features(media_kit_video_plugin PRIVATE cxx_std_17)

@@ -7,7 +7,7 @@ on:
       version:
         description: 'Release version (X.Y.Z); creates a new immutable version tag'
         required: true
-        default: '1.1.9'
+        default: '1.1.10'
 permissions:
   contents: write
 concurrency:
@@ -92,6 +92,8 @@ jobs:
         run: flutter test integration_test/video_stress_test.dart -d windows
       - name: Video surface drag regression
         run: flutter test integration_test/video_seek_controls_test.dart -d windows
+      - name: RAM source and background disk activity
+        run: flutter test integration_test/file_cache_test.dart -d windows
       - name: Bounded loading and transparency regression
         run: flutter test integration_test/large_media_test.dart -d windows
       - name: Codec diagnostic and failed-media regression

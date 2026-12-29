@@ -148,8 +148,9 @@ class AppState extends ChangeNotifier {
           ? VideoLoading.disk
           : VideoLoading.memory;
       final videoCache = data['videoCacheMiB'];
-      playback.videoCacheMiB = [128, 256, 512].contains(videoCache)
-          ? videoCache as int
+      playback.videoCacheMiB =
+          videoCache is int && videoCacheOptions.containsKey(videoCache)
+          ? videoCache
           : 256;
       restoredVolume = (data['volume'] as num? ?? 70).toDouble().clamp(0, 100);
       // Older versions could persist a queue after removing its subscription.

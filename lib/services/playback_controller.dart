@@ -6,6 +6,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../models/media_entry.dart';
 import '../models/queue_order.dart';
 import '../models/video_loading.dart';
+import 'file_cache.dart';
 import 'playback_diagnostics.dart';
 import 'playback_progress.dart';
 import 'video_frame_fence.dart';
@@ -56,14 +57,6 @@ class PlaybackController extends ChangeNotifier {
       player.stream.position.listen((_) {
         _diagnostics.progress();
         captureProgress();
-        final now = DateTime.now();
-        if (progress.enabled &&
-            !_opening &&
-            _loaded &&
-            now.difference(_lastCheckpoint).inSeconds >= 10) {
-          _lastCheckpoint = now;
-          onPersist?.call();
-        }
       }),
     );
   }
@@ -89,7 +82,14 @@ class PlaybackController extends ChangeNotifier {
   final List<MediaEntry> queue = [];
   final PlaybackProgress progress = PlaybackProgress();
   MediaEntry? _loadedItem;
-  DateTime _lastCheckpoint = DateTime.now();
+  FileCache? _cache;
+  String? cacheNote;
+  bool get _wholeFile =>
+      loadingMode == VideoLoading.memory && videoCacheMiB == fileSizeCache;
+  void _releaseCache() {
+    _cache?.clear();
+    cacheNote = null;
+  }
 
   void captureProgress() {
     if (_loaded && !_opening && _loadedItem != null) {
@@ -242,7 +242,7 @@ class PlaybackController extends ChangeNotifier {
         _changed();
       });
 
-  Future<void> _open() async {
+  Future<void> _open({Duration? resume, bool autoplay = true}) async {
     _syncAudioIdle();
     captureProgress();
     _deferAudioVideo = false;
@@ -258,12 +258,33 @@ class PlaybackController extends ChangeNotifier {
       // A broken/moved file cannot cause an endless repeat-one retry loop.
       {
         final item = current!;
-        if (await File(item.path).exists()) {
+        final cached = _wholeFile && _cache?.contains(item.path) == true;
+        if (_wholeFile || _cache?.loaded == true) {
+          await player.stop();
+          // stop() resets Dart track state but mpv may still have vid=no.
+          await player.setVideoTrack(VideoTrack.auto());
+        }
+        if (!cached) _releaseCache();
+        if (cached || await File(item.path).exists()) {
           // A skipped missing entry must not leave its error on the next file.
           _diagnostics.reset();
           // Probe with video available, while paused. Opening a silent video
           // with vid=no makes mpv report EOF and incorrectly skip the queue.
-          if (!_loadingConfigured) await _configureLoading();
+          var source = item.path;
+          if (_wholeFile) {
+            _cache ??= FileCache(await player.handle);
+            if (await _cache!.load(item.path)) {
+              source = 'paperplayram://current/$_mediaGeneration';
+              cacheNote = '当前文件已完整载入内存，切换文件时释放。';
+            } else {
+              cacheNote = '可用内存不足或文件读取失败，当前文件使用 256 MB 分段缓存。';
+            }
+          }
+          if (!_loadingConfigured || _wholeFile) {
+            await _configureLoading(
+              fallback: _wholeFile && source == item.path,
+            );
+          }
           _frames ??= VideoFrameFence(
             await player.handle,
             video.notifier.value!.id,
@@ -279,10 +300,19 @@ class PlaybackController extends ChangeNotifier {
                 ? PlaylistMode.single
                 : PlaylistMode.none,
           );
-          await player.open(
-            Media(item.path, start: progress.start(item.id)),
-            play: false,
-          );
+          final media = Media(source, start: resume ?? progress.start(item.id));
+          if (_cache?.loaded == true) {
+            // open() creates a temporary playlist, which mpv correctly refuses
+            // for custom protocols. add() submits a single loadfile directly.
+            final native = player.platform as NativePlayer;
+            await native.setProperty('pause', 'yes');
+            // stop() clears mpv's playlist but media_kit retains its Dart list.
+            native.current = [];
+            await player.add(media);
+            await native.setProperty('playlist-pos', '0');
+          } else {
+            await player.open(media, play: false);
+          }
           _loadedItem = item;
           _loaded = true;
           if (audioOnly || backgroundVideoSuppressed) {
@@ -307,10 +337,10 @@ class PlaybackController extends ChangeNotifier {
                 await subscription.cancel();
               }
             }
-            _resumeAfterSuppression = true;
+            _resumeAfterSuppression = autoplay;
             await _applyVideoPolicy();
           } else {
-            if (!_devicePauseRequested) await player.play();
+            if (autoplay && !_devicePauseRequested) await player.play();
           }
           return;
         }
@@ -338,18 +368,24 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> setLoading(VideoLoading value, {int? cacheMiB}) =>
       _serial(() async {
+        final wasWhole = _wholeFile;
         loadingMode = value;
-        if ([128, 256, 512].contains(cacheMiB)) videoCacheMiB = cacheMiB!;
-        await _configureLoading();
+        if (videoCacheOptions.containsKey(cacheMiB)) videoCacheMiB = cacheMiB!;
+        if (_loaded && wasWhole != _wholeFile) {
+          _loadingConfigured = false;
+          await _open(resume: player.state.position, autoplay: playing);
+        } else if (!_wholeFile) {
+          await _configureLoading();
+        }
         _changed();
       });
 
-  Future<void> _configureLoading() async {
+  Future<void> _configureLoading({bool fallback = false}) async {
     final native = player.platform;
     if (native is NativePlayer) {
       for (final entry in videoLoadingProperties(
         loadingMode,
-        videoCacheMiB,
+        fallback ? 256 : videoCacheMiB,
       ).entries) {
         await native.setProperty(entry.key, entry.value);
       }
@@ -413,9 +449,10 @@ class PlaybackController extends ChangeNotifier {
       _history.add(current!);
       if (_history.length > 200) _history.removeAt(0);
     }
+    final repeat = !manual && next == index;
     index = next;
     await _open();
-    _changed();
+    if (!repeat) _changed();
   });
 
   Future<void> previous() => _serial(() async {
@@ -558,6 +595,7 @@ class PlaybackController extends ChangeNotifier {
     _frames?.invalidate();
     _diagnostics.reset();
     if (stop) await player.stop();
+    _releaseCache();
   });
 
   Future<void> clear() => _serial(() async {
@@ -567,6 +605,7 @@ class PlaybackController extends ChangeNotifier {
     _mediaGeneration++;
     _resumeAfterSuppression = false;
     await player.stop();
+    _releaseCache();
     queue.clear();
     _history.clear();
     index = 0;
@@ -583,6 +622,7 @@ class PlaybackController extends ChangeNotifier {
       _frames?.invalidate();
       _loaded = false;
       await player.stop();
+      _releaseCache();
       index = 0;
       _loaded = false;
       _diagnostics.reset();
@@ -620,6 +660,7 @@ class PlaybackController extends ChangeNotifier {
     final native = player.platform;
     if (native is NativePlayer) native.onLoadHooks.remove(_armLoadedVideo);
     _frames?.dispose();
+    _releaseCache();
     await player.dispose();
     super.dispose();
   }
