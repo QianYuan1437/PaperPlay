@@ -1,7 +1,7 @@
 name: Ubuntu 24.04
 on:
   push:
-    branches: [main]
+    branches: [main, rust]
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -27,6 +27,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - run: cargo test --manifest-path native/rust/Cargo.toml --locked
       - run: flutter analyze
       - run: flutter test
       - name: Paused video track restoration stress
@@ -59,6 +60,8 @@ jobs:
             exit $result'
       - name: Audio idle GPU optimization
         run: xvfb-run -a dbus-run-session -- flutter test integration_test/audio_idle_test.dart -d linux
+      - name: Rust RAM stream and source-independent looping
+        run: xvfb-run -a dbus-run-session -- flutter test integration_test/file_cache_test.dart -d linux
       - name: Native audio switching
         run: xvfb-run -a dbus-run-session -- flutter test integration_test/audio_switch_test.dart -d linux
       - name: Native video pixel regression
@@ -81,6 +84,8 @@ jobs:
           xvfb-run -a dbus-run-session -- flutter test integration_test/large_resume_test.dart -d linux --dart-define=RESUME_PHASE=seed --dart-define="RESUME_STORE=$RUNNER_TEMP/paperplay-linux-resume"
           xvfb-run -a dbus-run-session -- flutter test integration_test/large_resume_test.dart -d linux --dart-define=RESUME_PHASE=restore --dart-define="RESUME_STORE=$RUNNER_TEMP/paperplay-linux-resume"
       - run: flutter build linux --release
+      - name: Verify Workshop scan parity
+        run: dart run tool/benchmark_scan.dart build/linux/x64/release/bundle/lib/libpaperplay_core.so
       - name: Package and validate deb
         run: |
           bash tool/package_linux.sh

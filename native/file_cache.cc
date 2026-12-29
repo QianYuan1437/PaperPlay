@@ -11,53 +11,29 @@
 #define EXPORT extern "C" __attribute__((visibility("default")))
 #endif
 #include <algorithm>
-#include <cstring>
-#include <filesystem>
 #include <fstream>
-#include <memory>
-#include <mutex>
 #include <string>
-#include <unordered_map>
+
+// Use the platform's stream_cb.h for the mpv ABI and Rust for all ownership,
+// file loading, per-reader cursors and bounds checks.
+extern "C" {
+int32_t ram_load(uintptr_t key, const char* name, uint64_t limit);
+void ram_release(uintptr_t key);
+void* ram_open(uintptr_t key);
+int64_t ram_read(void*, char*, uint64_t);
+int64_t ram_seek(void*, int64_t);
+int64_t ram_size(void*);
+void ram_close(void*);
+}
 
 namespace {
-struct FileData {
-  std::unique_ptr<char[]> bytes;
-  int64_t size;
-};
-
-struct Reader {
-  std::shared_ptr<const FileData> file;
-  int64_t offset;
-};
-
-// The controller releases its reference on stop/switch. mpv may still be
-// closing a decoder, so each open stream owns an independent reference.
-std::mutex cache_mutex;
-std::unordered_map<void*, std::shared_ptr<const FileData>> cache;
-
 int Open(void* player, char*, mpv_stream_cb_info* info) {
-  std::lock_guard<std::mutex> lock(cache_mutex);
-  const auto it = cache.find(player);
-  if (it == cache.end()) return MPV_ERROR_LOADING_FAILED;
-  auto* reader = new (std::nothrow) Reader{it->second, 0};
-  if (!reader) return MPV_ERROR_NOMEM;
-  info->cookie = reader;
-  info->read_fn = [](void* cookie, char* dst, uint64_t count) -> int64_t {
-    auto& r = *static_cast<Reader*>(cookie);
-    const auto n = std::min<uint64_t>(count, r.file->size - r.offset);
-    if (n) std::memcpy(dst, r.file->bytes.get() + r.offset, n);
-    r.offset += static_cast<int64_t>(n);
-    return static_cast<int64_t>(n);
-  };
-  info->seek_fn = [](void* cookie, int64_t offset) -> int64_t {
-    auto& r = *static_cast<Reader*>(cookie);
-    if (offset < 0 || offset > r.file->size) return -1;
-    return r.offset = offset;
-  };
-  info->size_fn = [](void* cookie) {
-    return static_cast<Reader*>(cookie)->file->size;
-  };
-  info->close_fn = [](void* cookie) { delete static_cast<Reader*>(cookie); };
+  info->cookie = ram_open(reinterpret_cast<uintptr_t>(player));
+  if (!info->cookie) return MPV_ERROR_LOADING_FAILED;
+  info->read_fn = ram_read;
+  info->seek_fn = ram_seek;
+  info->size_fn = ram_size;
+  info->close_fn = ram_close;
   return 0;
 }
 
@@ -88,28 +64,9 @@ EXPORT int32_t PaperPlayRegisterRam(mpv_handle* player) {
 }
 
 EXPORT void PaperPlayReleaseRam(void* player) {
-  std::lock_guard<std::mutex> lock(cache_mutex);
-  cache.erase(player);
+  ram_release(reinterpret_cast<uintptr_t>(player));
 }
 
-// Called on a background isolate. Keep headroom for decoders and other apps.
-// On low memory or a short read, use normal bounded playback instead.
 EXPORT int32_t PaperPlayLoadRam(void* player, const char* path) {
-  try {
-    std::ifstream input(std::filesystem::u8path(path),
-                        std::ios::binary | std::ios::ate);
-    const int64_t size = input.tellg();
-    if (size <= 0 || static_cast<uint64_t>(size) > AvailableBytes() / 2)
-      return 0;
-    auto data = std::make_shared<FileData>();
-    data->size = size;
-    data->bytes.reset(new char[size]);
-    input.seekg(0);
-    if (!input.read(data->bytes.get(), size) || input.peek() != EOF) return 0;
-    std::lock_guard<std::mutex> lock(cache_mutex);
-    cache[player] = std::move(data);
-    return 1;
-  } catch (...) {
-    return 0;
-  }
+  return ram_load(reinterpret_cast<uintptr_t>(player), path, AvailableBytes() / 2);
 }

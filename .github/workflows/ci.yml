@@ -1,7 +1,7 @@
 name: Windows CI
 on:
   push:
-    branches: [main]
+    branches: [main, rust]
     paths-ignore: ['docs/**', '**.md', '.github/workflows/pages.yml', 'tool/test_pages.cjs', 'tool/pages-tests/**']
   pull_request:
 permissions:
@@ -23,6 +23,7 @@ jobs:
         run: ./tool/test_shell_identity.ps1
       - run: flutter pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed lib test integration_test
+      - run: cargo test --manifest-path native/rust/Cargo.toml --locked
       - run: flutter analyze
       - run: flutter test --coverage
       - name: Native playback and desktop smoke test
@@ -68,6 +69,8 @@ jobs:
       - name: Audio playback flicker and interaction regression
         run: flutter test integration_test/interaction_test.dart -d windows --dart-define=HEADLESS_AUDIO=true --dart-define="TEST_MEDIA=${{ github.workspace }}/test/fixtures/sample.mp4"
       - run: flutter build windows --release
+      - name: Verify Workshop scan parity
+        run: dart run tool/benchmark_scan.dart build/windows/x64/runner/Release/paperplay_core.dll
       - name: Verify installer upgrade and Start menu shortcut
         shell: pwsh
         env:

@@ -4,6 +4,14 @@ Windows / Ubuntu 24.04 上的 **Wallpaper Engine 视频订阅管理器与本地�
 
 [下载 Windows / Ubuntu 版](https://github.com/QianYuan1437/PaperPlay/releases/latest) · [官方网站](https://QianYuan1437.github.io/PaperPlay/) · [全部 Release](https://github.com/QianYuan1437/PaperPlay/releases)
 
+## Rust 核心开发版
+
+当前源码用 Rust 扫描 Steam 订阅并管理整文件缓存、读取和跳转。Flutter 负责界面与播放控制，libmpv 负责解码。构建需在 PATH 上提供稳定版 Rust 和 Cargo，CMake 会将原生库一起打包。用户安装发行包无需 Rust。v1.1.10 标签保留首次发布的 C++ 缓存实现。
+
+- 运行 `cargo test --locked --manifest-path native/rust/Cargo.toml` 验证独立读指针、释放、越界、内存限制和路径校验。
+- 运行 `dart compile exe tool/benchmark_scan.dart -o build/scan-bench.exe`，再运行 `build/scan-bench.exe build/windows/x64/runner/Release/paperplay_core.dll`。Ubuntu 指定 `build/linux/x64/release/bundle/lib/libpaperplay_core.so`。默认使用 600 个临时项目，也可在库路径后传入一个或多个 431960 目录只读扫描。
+- 每轮比对异步 Dart、独立 isolate 内同步 Dart 与 Rust 的完整媒体条目、根目录、跳过数和警告。各预热两轮，轮换顺序测量十轮，统计耗时含 FFI 和数据转换。遇到损坏的项目文件或未完整枚举的根目录，应用回退到原扫描器。
+
 ## 功能
 
 - **订阅管理**：自动读取 Steam 注册表和 `libraryfolders.vdf`，发现多个库中的 `steamapps/workshop/content/431960`；读取 `project.json` 视频项目、预览、标题和标签。缓存浏览、搜索、收藏、排序、批量操作。

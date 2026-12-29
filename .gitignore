@@ -46,5 +46,6 @@ app.*.map.json
 
 /dist/
 /artifacts/
+/native/rust/target/
 node_modules/
 *.tmp

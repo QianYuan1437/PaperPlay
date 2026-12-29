@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:ffi';
+import 'package:ffi/ffi.dart';
 import 'dart:io';
 import 'local_metadata.dart';
 import 'dart:isolate';
@@ -132,8 +134,60 @@ class SteamScanner {
     return roots.values.toList();
   }
 
-  Future<ScanResult> scan(List<String> roots) =>
-      Isolate.run(() => scanRoots(roots));
+  Future<ScanResult> scan(List<String> roots) => Isolate.run(() async {
+    final library = File(
+      p.join(
+        File(Platform.resolvedExecutable).parent.path,
+        Platform.isLinux ? 'lib' : '.',
+        Platform.isLinux ? 'libpaperplay_core.so' : 'paperplay_core.dll',
+      ),
+    );
+    if (library.existsSync()) {
+      final result = scanNative(roots, library.path);
+      if (result != null) return result;
+    }
+    return scanRoots(roots);
+  });
+
+  /// Returns null for unsupported metadata and partial scans. The caller must
+  /// then use the original scanner, including its root-level diagnostics.
+  static ScanResult? scanNative(List<String> roots, String library) {
+    final core = DynamicLibrary.open(library);
+    final scan = core
+        .lookupFunction<
+          Pointer<Utf8> Function(Pointer<Utf8>),
+          Pointer<Utf8> Function(Pointer<Utf8>)
+        >('paperplay_scan');
+    final free = core
+        .lookupFunction<
+          Void Function(Pointer<Utf8>),
+          void Function(Pointer<Utf8>)
+        >('paperplay_free');
+    final request = jsonEncode([
+      roots,
+      videoExtensions.toList(),
+    ]).toNativeUtf8();
+    Pointer<Utf8> response = nullptr;
+    try {
+      response = scan(request);
+      if (response == nullptr) return null;
+      final data = jsonDecode(response.toDartString()) as Map<String, dynamic>;
+      final items = <String, MediaEntry>{};
+      for (final record in data['items'] as List) {
+        final item = MediaEntry.fromJson(record);
+        items[item.id] = item;
+      }
+      return _result(
+        items,
+        roots,
+        List<String>.from(data['warnings']),
+        data['skipped'],
+      );
+    } finally {
+      malloc.free(request);
+      free(response);
+    }
+  }
 
   static Future<ScanResult> scanRoots(List<String> roots) async {
     final items = <String, MediaEntry>{};
@@ -191,6 +245,15 @@ class SteamScanner {
         warnings.add('$root：${e.message}');
       }
     }
+    return _result(items, scanned, warnings, skipped);
+  }
+
+  static ScanResult _result(
+    Map<String, MediaEntry> items,
+    List<String> scanned,
+    List<String> warnings,
+    int skipped,
+  ) {
     final sorted = items.values.toList()
       ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
     return ScanResult(sorted, scanned, warnings, skipped);

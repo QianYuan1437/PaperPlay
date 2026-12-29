@@ -20,6 +20,12 @@ The packaging script includes the LICENSE files from all resolved packages under
 The Linux fresh-frame synchronization patch is in `linux/frame_sync/`, based on
 media_kit_video 2.0.1 under MIT with its original source notices retained.
 
+## Rust core
+
+The PaperPlay Rust core links serde_json, serde_core, itoa, memchr and zmij.
+The package includes their MIT notices in `licenses/rust-core.txt`.
+Exact dependency versions are in `native/rust/Cargo.lock`.
+
 ## Native media libraries
 
 Ubuntu packages link to the system `libmpv2` package rather than bundling a Windows
